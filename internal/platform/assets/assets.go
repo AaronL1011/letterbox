@@ -287,11 +287,20 @@ func (a *Assets) ServiceWorker(extra ...string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		a.mu.RLock()
 		sw, ok := a.byKey[swName]
-		var urls []string
+		urls := slices.Clone(extra)
 		h := sha256.New()
 		for name, e := range a.byKey {
-			if !notPrecached[name] {
+			// Install previews aren't needed to run the app offline.
+			if !notPrecached[name] && !strings.HasPrefix(name, rootDir+"/screenshots/") {
 				urls = append(urls, e.url)
+			}
+		}
+		// Root icons have stable URLs. Include their content in the worker version
+		// so an artwork-only change also refreshes the offline copy.
+		slices.Sort(urls)
+		for _, u := range urls {
+			if e := a.byURL[u]; e != nil && strings.HasPrefix(e.name, rootDir+"/") {
+				h.Write([]byte(e.etag))
 			}
 		}
 		a.mu.RUnlock()
@@ -299,8 +308,6 @@ func (a *Assets) ServiceWorker(extra ...string) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		urls = append(urls, extra...)
-		slices.Sort(urls)
 		body, err := fs.ReadFile(a.fsys, sw.name)
 		if err != nil {
 			http.Error(w, "service worker unavailable", http.StatusInternalServerError)

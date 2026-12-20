@@ -26,7 +26,10 @@ const OFFLINE = "/offline";
 self.addEventListener("install", (e) => {
   e.waitUntil(
     (async () => {
-      await (await caches.open(ASSETS)).addAll(self.PRECACHE);
+      const requests = self.PRECACHE.map((url) =>
+        url.startsWith("/static/") ? url : new Request(url, { cache: "reload" }),
+      );
+      await (await caches.open(ASSETS)).addAll(requests);
       await self.skipWaiting();
     })(),
   );
@@ -51,6 +54,11 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET" || url.origin !== location.origin) return;
   if (url.pathname.startsWith("/static/")) e.respondWith(asset(req));
   else if (req.mode === "navigate") e.respondWith(page(e));
+  else if (req.destination === "image" && self.PRECACHE.includes(url.pathname)) {
+    // The mailbox uses query strings and SVG fragments for different poses;
+    // all of them render from the same precached root file.
+    e.respondWith(asset(new Request(url.pathname)));
+  }
 });
 
 async function asset(req: Request): Promise<Response> {

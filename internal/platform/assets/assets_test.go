@@ -123,6 +123,8 @@ func TestDevModeReload(t *testing.T) {
 func TestServiceWorker(t *testing.T) {
 	fsys := testFS()
 	fsys["sw.js"] = &fstest.MapFile{Data: []byte("/*sw*/")}
+	fsys["root/icon.svg"] = &fstest.MapFile{Data: []byte("<svg/>")}
+	fsys["root/screenshots/inbox.png"] = &fstest.MapFile{}
 	a, _ := New(fsys, false)
 	h := a.ServiceWorker("/offline")
 	rec := httptest.NewRecorder()
@@ -139,10 +141,19 @@ func TestServiceWorker(t *testing.T) {
 	if err := json.Unmarshal([]byte(m[2]), &urls); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"/offline", a.URL("app.css"), a.URL("app.js")}
+	want := []string{"/offline", "/icon.svg", a.URL("app.css"), a.URL("app.js")}
 	slices.Sort(want)
 	if !slices.Equal(urls, want) { // not the worker itself, speculation rules or robots.txt
 		t.Fatalf("precache = %v, want %v", urls, want)
+	}
+
+	// A new icon at the same URL needs a new worker too.
+	fsys["root/icon.svg"].Data = []byte("<svg><rect/></svg>")
+	updated, _ := New(fsys, false)
+	iconRec := httptest.NewRecorder()
+	updated.ServiceWorker("/offline").ServeHTTP(iconRec, httptest.NewRequest(http.MethodGet, ServiceWorkerPath, nil))
+	if iconRec.Header().Get("ETag") == rec.Header().Get("ETag") {
+		t.Fatal("same version after replacing the root icon")
 	}
 
 	// A deploy (new asset hashes) is a new worker.
@@ -150,7 +161,7 @@ func TestServiceWorker(t *testing.T) {
 	b, _ := New(fsys, false)
 	rec2 := httptest.NewRecorder()
 	b.ServiceWorker("/offline").ServeHTTP(rec2, httptest.NewRequest(http.MethodGet, ServiceWorkerPath, nil))
-	if rec2.Header().Get("ETag") == rec.Header().Get("ETag") {
+	if rec2.Header().Get("ETag") == iconRec.Header().Get("ETag") {
 		t.Fatal("same version after the assets changed")
 	}
 

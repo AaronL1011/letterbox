@@ -23,6 +23,17 @@ Set these environment variables in production (`APP_ENV=prod`):
 | `APP_SMTP_URL` | Recommended | Transactional SMTP (`smtps://user:pass@host:465`) for sending login magic links. |
 | `APP_MAIL_FROM` | Recommended | Sender address for login magic links. |
 
+### Install Letterbox on a device
+
+Serve the production build at the root of its own HTTPS origin. Keep `/app.webmanifest`, `/sw.js`, `/offline`, the root icons, `/screenshots/` and `/static/` accessible before sign-in. Development mode disables the service worker.
+
+- **Chrome or Edge:** open the site in a regular window and choose **Install** in the address bar or browser menu. On Android the option may appear under **Add to Home screen**.
+- **iPhone or iPad:** open the site in Safari, choose **Share → Add to Home Screen**, and enable **Open as Web App** if offered.
+
+Launch from the new icon. Check the mailbox isn't cropped, the app opens without browser tabs, and it shows the inbox or sign-in screen. On phones, check the navigation and search field in both orientations. The **Write a message** launcher shortcut is available on supported platforms.
+
+The install previews in `web/static/root/screenshots/` are public. Use only fictional mail when refreshing them. After changing `web/static/root/icon.svg`, regenerate the checked-in artwork with `uv run scripts/pwa-icons.py`, then rebuild with `make build`.
+
 ### Out-of-band login recovery
 
 **Do not rely solely on receiving login magic links inside a Letterbox instance you are locked out of:**

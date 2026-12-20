@@ -13,12 +13,40 @@ import (
 // page titles, theme-color, the web app manifest, emails and passkey prompts
 // all read it. An app sets it once, in internal/app/app.go (kernel.Brand).
 type Brand struct {
-	Name      string // "Acme": the shell, titles, emails, passkey prompts
-	ShortName string // under the home-screen icon (default Name)
+	Name        string // "Acme": the shell, titles, emails, passkey prompts
+	ShortName   string // under the home-screen icon (default Name)
+	Description string // page and installation dialog
+	Categories  []string
+	Shortcuts   []Shortcut
+	Screenshots []Screenshot
 	// Mark is drawn before the name in the default shell (default: root/icon.svg).
 	Mark   templ.Component
 	Colors BrandColors
 	Email  BrandEmail // how emails look (Email)
+}
+
+// Shortcut is an action in the installed app's launcher menu.
+type Shortcut struct {
+	Name  string         `json:"name"`
+	URL   string         `json:"url"`
+	Icons []ManifestIcon `json:"icons,omitempty"`
+}
+
+// ManifestIcon is artwork for an installed app or a launcher shortcut.
+type ManifestIcon struct {
+	Src     string `json:"src"`
+	Sizes   string `json:"sizes"`
+	Type    string `json:"type"`
+	Purpose string `json:"purpose,omitempty"`
+}
+
+// Screenshot is a public preview for the browser's install dialog.
+type Screenshot struct {
+	Src        string `json:"src"`
+	Sizes      string `json:"sizes"`
+	Type       string `json:"type"`
+	FormFactor string `json:"form_factor"`
+	Label      string `json:"label"`
 }
 
 // BrandEmail is how the app's emails look: CSS colours and font stacks, inline in
@@ -97,29 +125,47 @@ const SchemeHint = "Sec-CH-Prefers-Color-Scheme"
 // them: has reports which).
 func Manifest(b Brand, has func(name string) bool, dark bool) []byte {
 	b = b.withDefaults()
-	type icon struct {
-		Src     string `json:"src"`
-		Sizes   string `json:"sizes"`
-		Type    string `json:"type"`
-		Purpose string `json:"purpose,omitempty"`
-	}
-	icons := []icon{{Src: "/icon.svg", Sizes: "any", Type: "image/svg+xml", Purpose: "any"}}
+	var icons []ManifestIcon
 	for _, s := range []string{"192", "512"} {
 		if has("root/icon-" + s + ".png") {
-			icons = append(icons, icon{Src: "/icon-" + s + ".png", Sizes: s + "x" + s, Type: "image/png", Purpose: "any"})
+			icons = append(icons, ManifestIcon{Src: "/icon-" + s + ".png", Sizes: s + "x" + s, Type: "image/png", Purpose: "any"})
 		}
 	}
+	// Prefer square, static artwork over the header SVG, which may be animated.
+	if len(icons) == 0 {
+		icons = append(icons, ManifestIcon{Src: "/icon.svg", Sizes: "any", Type: "image/svg+xml", Purpose: "any"})
+	}
 	if has("root/icon-maskable.png") {
-		icons = append(icons, icon{Src: "/icon-maskable.png", Sizes: "512x512", Type: "image/png", Purpose: "maskable"})
+		icons = append(icons, ManifestIcon{Src: "/icon-maskable.png", Sizes: "512x512", Type: "image/png", Purpose: "maskable"})
 	}
 	color := b.Colors.Light
 	if dark {
 		color = b.Colors.Dark
 	}
-	out, _ := json.MarshalIndent(map[string]any{
-		"name": b.Name, "short_name": b.ShortName, "start_url": "/", "scope": "/", "display": "standalone",
+	manifest := map[string]any{
+		"id": "/", "name": b.Name, "short_name": b.ShortName,
+		"start_url": "/", "scope": "/", "display": "standalone",
 		"background_color": color, "theme_color": color, "icons": icons,
-	}, "", "  ")
+	}
+	if b.Description != "" {
+		manifest["description"] = b.Description
+	}
+	if len(b.Categories) > 0 {
+		manifest["categories"] = b.Categories
+	}
+	if len(b.Shortcuts) > 0 {
+		manifest["shortcuts"] = b.Shortcuts
+	}
+	var previews []Screenshot
+	for _, shot := range b.Screenshots {
+		if has("root" + shot.Src) {
+			previews = append(previews, shot)
+		}
+	}
+	if len(previews) > 0 {
+		manifest["screenshots"] = previews
+	}
+	out, _ := json.MarshalIndent(manifest, "", "  ")
 	return out
 }
 

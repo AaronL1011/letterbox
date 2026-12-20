@@ -11,20 +11,31 @@ const htmxConfig = `{"includeIndicatorCSS":false,"transitions":false,"prefix":""
 
 // Page is the document shell every full page renders inside.
 templ Page(title string) {
+	{{ brand := BrandFrom(ctx) }}
 	<!DOCTYPE html>
 	<html lang={ i18n.From(ctx).String() } dir={ i18n.From(ctx).Dir() }>
 		<head>
 			<meta charset="utf-8"/>
-			<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<meta name="application-name" content={ brand.Name }/>
+			if brand.Description != "" {
+				<meta name="description" content={ brand.Description }/>
+			}
+			<meta name="mobile-web-app-capable" content="yes"/>
+			<meta name="apple-mobile-web-app-capable" content="yes"/>
+			<meta name="apple-mobile-web-app-title" content={ brand.ShortName }/>
 			<meta name="color-scheme" content="light dark"/>
-			<meta name="theme-color" content={ BrandFrom(ctx).Colors.Light } media="(prefers-color-scheme: light)"/>
-			<meta name="theme-color" content={ BrandFrom(ctx).Colors.Dark } media="(prefers-color-scheme: dark)"/>
+			<meta name="theme-color" content={ brand.Colors.Light } media="(prefers-color-scheme: light)"/>
+			<meta name="theme-color" content={ brand.Colors.Dark } media="(prefers-color-scheme: dark)"/>
 			<meta name="htmx-config" content={ htmxConfig }/>
 			<title>{ pageTitle(ctx, title) }</title>
-			<link rel="icon" href={ Asset(ctx, "root/icon.svg") } type="image/svg+xml"/>
+			if HasAsset(ctx, "root/favicon.ico") {
+				<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48"/>
+			}
+			<link rel="icon" href={ Asset(ctx, "root/icon.svg") + "#still" } type="image/svg+xml" sizes="any"/>
 			<link rel="manifest" href={ ManifestPath }/>
 			if HasAsset(ctx, "root/apple-touch-icon.png") {
-				<link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
+				<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180"/>
 			}
 			<link rel="stylesheet" href={ Asset(ctx, "app.css") }/>
 			@clientMessages()

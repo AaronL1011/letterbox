@@ -581,9 +581,11 @@ body.lb-body {
     z-index: 11;
   }
   .lb-header { flex: 0 0 72px; padding: 0 14px; gap: 8px; }
-  .lb-header h1 { font-size: 21px; }
+  .lb-header h1 { font-size: 21px; flex: none; }
+  .lb-scope-label { overflow: hidden; text-overflow: ellipsis; }
   .lb-mobile-only { display: inline-flex; }
-  .lb-search-box input { width: 92px; }
+  /* Keep iOS from zooming the installed app when search receives focus. */
+  .lb-search-box input { width: 92px; font-size: 16px; }
   .lb-workspace { grid-template-columns: minmax(0, 1fr); }
   .lb-list-pane { border-right: 0; }
   .lb-reader { display: none; }
@@ -599,7 +601,7 @@ body.lb-body {
   .lb-header { padding: 0 10px; gap: 6px; }
   .lb-scope-label { display: none; }
   .lb-search-box { padding: 5px 8px; }
-  .lb-search-box input { width: 90px; font-size: 12px; }
+  .lb-search-box input { width: 90px; }
 }
 
 /* M1 additions: sidebar counts, footer links, attachments, and /setup */

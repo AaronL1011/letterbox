@@ -64,7 +64,7 @@ func TestAnAppsLookReplacesTheTemplates(t *testing.T) {
 		t.Error("the offline page kept the template's wording")
 	}
 	_, manifest := h.Page(t, ui.ManifestPath)
-	for _, want := range []string{`"name": "Acme"`, `"theme_color": "#fafaf7"`, `"/icon.svg"`} {
+	for _, want := range []string{`"name": "Acme"`, `"theme_color": "#fafaf7"`, `"icons": [`, `"purpose": "any"`} {
 		if !strings.Contains(manifest, want) {
 			t.Errorf("manifest: missing %s in %s", want, manifest)
 		}

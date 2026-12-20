@@ -22,9 +22,19 @@ var overrides embed.FS
 
 // Brand is Letterbox's visual identity for titles, manifest, auth emails, and passkey prompts.
 var Brand = ui.Brand{
-	Name:      "letterbox",
-	ShortName: "letterbox",
-	Colors:    ui.BrandColors{Light: "#fffefa", Dark: "#222420"},
+	Name:        "letterbox",
+	ShortName:   "letterbox",
+	Description: "Read and send mail across your accounts and aliases, with separate views for work, personal mail, and messages to read later.",
+	Categories:  []string{"productivity"},
+	Shortcuts: []ui.Shortcut{{
+		Name: "Write a message", URL: "/compose",
+		Icons: []ui.ManifestIcon{{Src: "/compose.png", Sizes: "96x96", Type: "image/png"}},
+	}},
+	Screenshots: []ui.Screenshot{
+		{Src: "/screenshots/inbox-wide.png", Sizes: "1280x886", Type: "image/png", FormFactor: "wide", Label: "Inbox and message reader side by side"},
+		{Src: "/screenshots/inbox-narrow.png", Sizes: "780x1740", Type: "image/png", FormFactor: "narrow", Label: "Recent mail in the mobile inbox"},
+	},
+	Colors: ui.BrandColors{Light: "#fffefa", Dark: "#222420"},
 	Email: ui.BrandEmail{
 		Background: "#fefdf8",
 		Text:       "#24291d",

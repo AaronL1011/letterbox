@@ -370,7 +370,7 @@ func mailShell(data pageData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "\" placeholder=\"Find a message\" autocomplete=\"off\"> <span class=\"lb-key-hint\" aria-hidden=\"true\">/</span></form><button type=\"button\" class=\"lb-square-button lb-help-button\" id=\"helpButton\" aria-label=\"Keyboard shortcuts\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "\" placeholder=\"Find mail\" autocomplete=\"off\"> <span class=\"lb-key-hint\" aria-hidden=\"true\">/</span></form><button type=\"button\" class=\"lb-square-button lb-help-button\" id=\"helpButton\" aria-label=\"Keyboard shortcuts\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
