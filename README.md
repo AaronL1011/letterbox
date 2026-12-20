@@ -28,6 +28,7 @@ Open `http://127.0.0.1:8080`, sign in via the local dev mailbox (`/_dev/mail`), 
 ## Deployment, backup & verification
 
 - [Self-hosting guide (single binary, systemd, Docker, backup/restore, resource profile)](docs/deployment.md)
+- [Product roadmap (M5–M9)](ROADMAP.md)
 - [Product & architecture plan](PLAN.md)
 - [Interactive UX design reference](design/webmail-ux-mock.html)
 - [Animated mailbox SVG mark](design/letterbox-mark.svg)
