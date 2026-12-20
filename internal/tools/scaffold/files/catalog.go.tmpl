@@ -1,0 +1,79 @@
+package [[.Name]]
+
+import (
+	"[[.Module]]/internal/platform/catalog"
+	"[[.Module]]/internal/platform/id"
+)
+
+// The module's wire contract. Changing a message's shape means adding a .v2 beside it.
+
+// ---- Actions (requests to change) ----
+
+// Create[[.Type]] adds a [[.Item]]. [[.Type]]ID is optional and defaults to the action ID, so a
+// client can choose it up front (optimistic UI, offline).
+type Create[[.Type]] struct {
+	[[.Type]]ID id.ID  `json:"[[.Item]]_id,omitzero" doc:"Client-chosen UUIDv7; defaults to the action ID"`
+	Title  string `json:"title" doc:"1–200 characters"`
+}
+
+func (a Create[[.Type]]) Validate() error {
+	var c catalog.Check
+	c.Required("title", a.Title)
+	c.MaxLen("title", a.Title, 200)
+	return c.Err()
+}
+
+// Rename[[.Type]] changes a [[.Item]]'s title.
+type Rename[[.Type]] struct {
+	[[.Type]]ID id.ID  `json:"[[.Item]]_id"`
+	Title  string `json:"title" doc:"1–200 characters"`
+}
+
+func (a Rename[[.Type]]) Validate() error {
+	var c catalog.Check
+	c.ID("[[.Item]]_id", a.[[.Type]]ID)
+	c.Required("title", a.Title)
+	c.MaxLen("title", a.Title, 200)
+	return c.Err()
+}
+
+// Delete[[.Type]] removes a [[.Item]].
+type Delete[[.Type]] struct {
+	[[.Type]]ID id.ID `json:"[[.Item]]_id"`
+}
+
+func (a Delete[[.Type]]) Validate() error {
+	var c catalog.Check
+	c.ID("[[.Item]]_id", a.[[.Type]]ID)
+	return c.Err()
+}
+
+// ---- Events (facts) ----
+
+type [[.Type]]Created struct {
+	[[.Type]]ID id.ID  `json:"[[.Item]]_id"`
+	Title  string `json:"title"`
+}
+
+type [[.Type]]Renamed struct {
+	[[.Type]]ID id.ID  `json:"[[.Item]]_id"`
+	Title  string `json:"title"`
+}
+
+type [[.Type]]Deleted struct {
+	[[.Type]]ID id.ID `json:"[[.Item]]_id"`
+}
+
+func register(c *catalog.Catalog, h *handlers) {
+	// Writers (owners, admins, members) by default; see catalog.Allow. Add
+	// catalog.Agent(catalog.Direct) or catalog.Agent(catalog.Confirm) to offer an
+	// action to the assistant and connected agents (see internal/app/example).
+	catalog.DefineAction(c, "[[.Name]].create.v1", h.create, catalog.Doc("Create a [[.Item]]"))
+	catalog.DefineAction(c, "[[.Name]].rename.v1", h.rename, catalog.Doc("Rename a [[.Item]]"))
+	catalog.DefineAction(c, "[[.Name]].delete.v1", h.delete, catalog.Doc("Delete a [[.Item]]"),
+		catalog.Success("[[.Cap]] deleted"))
+
+	catalog.DefineEvent[ [[.Type]]Created](c, "[[.Name]].created.v1")
+	catalog.DefineEvent[ [[.Type]]Renamed](c, "[[.Name]].renamed.v1")
+	catalog.DefineEvent[ [[.Type]]Deleted](c, "[[.Name]].deleted.v1")
+}

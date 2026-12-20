@@ -1,0 +1,13 @@
+/* Cross-document View Transitions: MPA navigations morph like a native app.
+   Unsupported browsers simply navigate. */
+@view-transition { navigation: auto; }
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-2);
+  animation-timing-function: var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+}

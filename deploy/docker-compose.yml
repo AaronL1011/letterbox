@@ -1,0 +1,27 @@
+services:
+  letterbox:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: letterbox:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      APP_ENV: prod
+      APP_ADDR: 0.0.0.0:8080
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-https://mail.example.com}
+      APP_DATA_DIR: /var/lib/letterbox
+      # Required in production: 32-byte key (64 hex chars: `openssl rand -hex 32`)
+      LETTERBOX_SECRET_KEY: ${LETTERBOX_SECRET_KEY:?Set LETTERBOX_SECRET_KEY (openssl rand -hex 32)}
+      # Lock sign-in to one owner email address
+      LETTERBOX_OWNER_EMAIL: ${LETTERBOX_OWNER_EMAIL:?Set LETTERBOX_OWNER_EMAIL}
+      # Out-of-band transactional SMTP for sign-in magic links (use an address
+      # you can reach outside Letterbox, or register a passkey after first login)
+      APP_SMTP_URL: ${APP_SMTP_URL:-}
+      APP_MAIL_FROM: ${APP_MAIL_FROM:-}
+    volumes:
+      - letterbox_data:/var/lib/letterbox
+
+volumes:
+  letterbox_data:

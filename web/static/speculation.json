@@ -1,0 +1,15 @@
+{
+  "prefetch": [
+    {
+      "where": {
+        "and": [
+          { "href_matches": "/*" },
+          { "not": { "href_matches": "/a/*" } },
+          { "not": { "href_matches": "/_dev/*" } },
+          { "not": { "selector_matches": "[data-no-prefetch], [rel~=nofollow]" } }
+        ]
+      },
+      "eagerness": "moderate"
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+package [[.Name]]
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+
+	"[[.Module]]/internal/app/[[.Name]]/store"
+	"[[.Module]]/internal/platform/catalog"
+	"[[.Module]]/internal/platform/id"
+)
+
+// Handlers decide: they read the projection, declare the version they decided on,
+// and emit events. If another writer got there first, the dispatcher re-runs them
+// on fresh state.
+
+// reader is the read side handlers need (an interface, so tests can fake it).
+type reader interface {
+	Get[[.Type]](ctx context.Context, arg store.Get[[.Type]]Params) (store.Get[[.Type]]Row, error)
+}
+
+type handlers struct{ q reader }
+
+func (h *handlers) create(_ context.Context, c *catalog.Cmd, a Create[[.Type]]) error {
+	xid := a.[[.Type]]ID
+	if xid.IsZero() {
+		xid = c.ActionID // deterministic: a retried action makes the same [[.Item]]
+	}
+	c.ExpectNew(xid)
+	c.Emit(xid, [[.Type]]Created{[[.Type]]ID: xid, Title: a.Title})
+	return nil
+}
+
+func (h *handlers) rename(ctx context.Context, c *catalog.Cmd, a Rename[[.Type]]) error {
+	x, err := h.get(ctx, c, a.[[.Type]]ID)
+	if err != nil || x.Title == a.Title {
+		return err
+	}
+	c.Expect(x.ID, uint64(x.Version))
+	c.Emit(x.ID, [[.Type]]Renamed{[[.Type]]ID: x.ID, Title: a.Title})
+	return nil
+}
+
+func (h *handlers) delete(ctx context.Context, c *catalog.Cmd, a Delete[[.Type]]) error {
+	x, err := h.get(ctx, c, a.[[.Type]]ID)
+	if err != nil {
+		return err
+	}
+	c.Expect(x.ID, uint64(x.Version))
+	c.Emit(x.ID, [[.Type]]Deleted{[[.Type]]ID: x.ID})
+	return nil
+}
+
+func (h *handlers) get(ctx context.Context, c *catalog.Cmd, xid id.ID) (store.Get[[.Type]]Row, error) {
+	x, err := h.q.Get[[.Type]](ctx, store.Get[[.Type]]Params{Tenant: c.Tenant, ID: xid})
+	if errors.Is(err, sql.ErrNoRows) {
+		return x, catalog.NotFound("[[.Item]] not found")
+	}
+	return x, err
+}

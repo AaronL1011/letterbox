@@ -1,0 +1,122 @@
+# Deploying Letterbox
+
+Letterbox ships as a single static, CGO-free Go binary with embedded SQLite (including FTS5) and embedded NATS—no external database, Redis, or message broker required.
+
+## 1. Required production configuration
+
+Generate a 32-byte encryption key for `secrets.db` (keep a copy in your password manager—**never** commit it or store it alongside backups):
+
+```bash
+openssl rand -hex 32
+```
+
+Set these environment variables in production (`APP_ENV=prod`):
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `APP_ENV` | Yes | Set to `prod` (enforces HTTPS cookies and requires `LETTERBOX_SECRET_KEY`). |
+| `APP_PUBLIC_URL` | Yes | Public origin, e.g. `https://mail.example.com` (used for WebAuthn passkeys and magic links). |
+| `APP_ADDR` | No | Listen address (default `127.0.0.1:8080`). Put Caddy/nginx/Traefik with TLS in front. |
+| `APP_DATA_DIR` | No | Persistent state directory (default `./data`; `/var/lib/letterbox` in Docker/systemd). |
+| `LETTERBOX_SECRET_KEY` | Yes (prod) | 64-char hex or base64 32-byte AES-256-GCM key for `secrets.db`. |
+| `LETTERBOX_OWNER_EMAIL` | Recommended | Locks sign-in strictly to your single owner email address. |
+| `APP_SMTP_URL` | Recommended | Transactional SMTP (`smtps://user:pass@host:465`) for sending login magic links. |
+| `APP_MAIL_FROM` | Recommended | Sender address for login magic links. |
+
+### Out-of-band login recovery
+
+**Do not rely solely on receiving login magic links inside a Letterbox instance you are locked out of:**
+1. After signing in the first time, open **Account** (`/account`) and register at least **two passkeys** (e.g., laptop + phone or hardware security key).
+2. Because Letterbox connects to your upstream IMAP/SMTP server passively, you can always read a login magic link directly in your mail provider's webmail or a standard IMAP client if you lose every passkey.
+3. If `APP_SMTP_URL` is unset, Letterbox logs login links to stdout/journald (`journalctl -u letterbox`) so an SSH/host admin can always recover access.
+
+---
+
+## 2. Running with a single binary + systemd
+
+```bash
+# Build static binary + web assets
+make build
+
+# Install binary & assets
+sudo install -m 0755 bin/app /usr/local/bin/letterbox
+sudo mkdir -p /usr/local/share/letterbox /etc/letterbox
+sudo cp -r web/dist /usr/local/share/letterbox/dist
+
+# Create /etc/letterbox/env (chmod 0600, owned by root)
+# Set APP_ENV=prod, APP_PUBLIC_URL, APP_WEB_DIR=/usr/local/share/letterbox/dist,
+# LETTERBOX_SECRET_KEY, LETTERBOX_OWNER_EMAIL, APP_SMTP_URL, APP_MAIL_FROM.
+
+sudo cp deploy/letterbox.service /etc/systemd/system/letterbox.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now letterbox
+```
+
+Reverse-proxy `127.0.0.1:8080` behind TLS (for example, Caddy: `reverse_proxy 127.0.0.1:8080`). Remember to disable proxy response buffering on `/mail/stream` if using nginx (`proxy_buffering off;`) so SSE updates arrive immediately.
+
+---
+
+## 3. Running with Docker
+
+```bash
+export APP_PUBLIC_URL="https://mail.example.com"
+export LETTERBOX_OWNER_EMAIL="you@example.com"
+export LETTERBOX_SECRET_KEY="$(openssl rand -hex 32)"
+
+docker compose -f deploy/docker-compose.yml up -d --build
+```
+
+---
+
+## 4. Data layout, deletion semantics, and backup / restore
+
+Inside `APP_DATA_DIR`:
+
+- `durable.db` — owner configuration, Areas, address rules & sparse overrides, sender decisions, Later/Reading workflow overrides, drafts, outbound queue, remote mutation queue, identity ledger. **Back up.**
+- `secrets.db` — AES-256-GCM encrypted IMAP/SMTP credentials. **Back up** (keep `LETTERBOX_SECRET_KEY` separately).
+- `state.db` — authentication users, passkeys, sessions. **Back up.**
+- `blobs/` — content-addressed raw `.eml` messages, attachments, and frozen outbound MIME. **Back up.**
+- `mailcache.db` — synced metadata + FTS5 search index. **Rebuildable; excluded from backups.**
+
+### Upstream safety & deletion semantics
+
+- **Passive on arrival:** Letterbox never moves incoming mail out of upstream `INBOX` automatically (`Reading`, `Receipts`, `Later`, `New senders`, and `Mute address` are local durable state).
+- **Explicit writeback only:** Only Read/Unread, Archive/Unarchive (`INBOX ↔ Archive`), and Sent IMAP `APPEND` write back to IMAP. `Trash`, `Spam`, `Junk`, and `Deleted*` folders are hard-blocked against automatic purge targets.
+- **Disconnecting a mailbox:** Clicking **Remove** on an account in `/setup` stops its sync worker, deletes its local durable rows, encrypted credential, cached mail, and unreferenced blobs—it **never** deletes mail on your IMAP server.
+- **Blob garbage collection:** Runs automatically every hour (`15m` grace window) or on demand via `letterbox gc [--now]`.
+
+### Hot backup & verified restore
+
+The binary includes hot SQLite `VACUUM INTO` backup and checksum-verified restore subcommands:
+
+```bash
+# Consistent live backup (safe while Letterbox is running)
+APP_DATA_DIR=/var/lib/letterbox LETTERBOX_SECRET_KEY=... letterbox backup /backups/letterbox-2026-04-18
+
+# Stop service, restore (verifies SHA-256 manifest before touching data dir), restart
+sudo systemctl stop letterbox
+APP_DATA_DIR=/var/lib/letterbox letterbox restore /backups/letterbox-2026-04-18
+sudo systemctl start letterbox
+```
+
+Run the automated end-to-end backup/wipe/restore verification script at any time:
+
+```bash
+make build
+./scripts/verify-backup-restore.sh
+```
+
+---
+
+## 5. Measured resource footprint
+
+Measured on `darwin/arm64` via `go test -race -v -run TestM4SQLiteAndMemoryFootprint ./internal/mail/storage/...` with **2,000 messages across 2 accounts** (full SQLite + FTS5 index):
+
+| Metric | Measured value |
+| --- | --- |
+| Static binary (`bin/app`) | ~28 MB (CGO-free, includes SQLite + embedded NATS) |
+| `mailcache.db` (2,000 msgs + FTS5) | 1.78 MB (~0.9 KB/msg metadata + search index) |
+| `durable.db` | 4 KB – 64 KB |
+| Inbox list query | ~14 ms |
+| FTS5 full-text search query | ~4.5 ms |
+| Live Go heap after GC | < 1 MB idle (~15–35 MB total RSS with embedded NATS + active IMAP IDLE workers) |

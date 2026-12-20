@@ -1,0 +1,73 @@
+/* Composable layout primitives. Set gaps with custom properties, never with margins. */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap, var(--space-s));
+}
+
+.cluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: var(--align, center);
+  justify-content: var(--justify, flex-start);
+  gap: var(--gap, var(--space-xs));
+}
+
+.center {
+  box-sizing: content-box;
+  /* full width up to the max, even where auto margins would shrink it (grid, flex) */
+  inline-size: min(100% - 2 * var(--pad, var(--space-m)), var(--max, var(--page-max)));
+  margin-inline: auto;
+  padding-inline: var(--pad, var(--space-m));
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--min, 16rem), 100%), 1fr));
+  gap: var(--gap, var(--space-s));
+}
+
+.prose { max-inline-size: var(--measure); }
+
+/* App shell */
+.shell {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-block-size: 100dvh;
+}
+
+.shell-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 10;
+  background: color-mix(in oklch, var(--surface-0) 82%, transparent);
+  backdrop-filter: saturate(1.6) blur(14px);
+  border-block-end: 1px solid var(--border);
+  padding-block: var(--space-xs);
+  view-transition-name: shell-header;
+}
+
+.shell-main { padding-block: var(--space-xl); }
+
+.shell-footer {
+  padding-block: var(--space-l);
+  color: var(--text-3);
+  font-size: var(--step--1);
+  border-block-start: 1px solid var(--border);
+}
+
+.cluster[data-justify="between"] { --justify: space-between; }
+.cluster[data-justify="end"] { --justify: flex-end; }
+
+/* Gap modifiers for .stack/.cluster/.grid. They're data attributes, since inline styles are CSP-blocked. */
+[data-gap="3xs"] { --gap: var(--space-3xs); }
+[data-gap="2xs"] { --gap: var(--space-2xs); }
+[data-gap="xs"]  { --gap: var(--space-xs); }
+[data-gap="s"]   { --gap: var(--space-s); }
+[data-gap="m"]   { --gap: var(--space-m); }
+[data-gap="l"]   { --gap: var(--space-l); }
+[data-gap="xl"]  { --gap: var(--space-xl); }
+
+/* A single centered column, for focused pages such as sign-in. */
+.narrow { max-inline-size: 28rem; margin-inline: auto; inline-size: 100%; }

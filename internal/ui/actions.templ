@@ -1,0 +1,78 @@
+package ui
+
+import (
+	"net/url"
+	"slices"
+	"strconv"
+
+	"github.com/aaronl1011/letterbox/internal/platform/id"
+)
+
+// ActionForm posts to an action. It works three ways from the same markup:
+//   - Without JavaScript, it's a plain form post, then a 303 back with a fresh page.
+//   - With htmx, it's an in-place post: the change arrives on the stream, in this
+//     tab and every other one. Errors become a toast, and field errors are shown on
+//     the inputs they name.
+//   - It's idempotent: _key (and the Idempotency-Key header that htmx requests get)
+//     makes double submits harmless, and a second submit while one is in flight is
+//     dropped (hx-sync="this:drop"; set hx-sync to change that).
+//
+// Form behaviours (data attributes on the form):
+//
+//	data-reset   clear the form after success
+//	data-close   close the enclosing dialog after success
+//	hx-confirm   ask first, in a dialog ("Delete this note?")
+//
+// Textareas submit with ⌘/Ctrl+Enter.
+templ ActionForm(action string, attrs templ.Attributes) {
+	<form method="post" action={ templ.SafeURL("/a/" + action) } hx-post={ "/a/" + action } { formAttrs(attrs)... }>
+		<input type="hidden" name="_key" value={ id.New().String() }/>
+		{ children... }
+	</form>
+}
+
+// formAttrs adds ActionForm's htmx defaults unless attrs overrides them. The
+// response's only content is toasts, so it targets the toast stack: htmx drops the
+// response of a request whose target has gone, and a form often goes (the stream
+// can remove its row before the response arrives).
+func formAttrs(attrs templ.Attributes) templ.Attributes {
+	out := templ.Attributes{"hx-target": "#toasts", "hx-swap": "none", "hx-sync": "this:drop"}
+	for k, v := range attrs {
+		out[k] = v
+	}
+	return out
+}
+
+// Stream subscribes the page to channels, and to those every page subscribes to
+// (Env.Channels), starting right after the snapshot the page was rendered from
+// (cursor), so no change is missed or applied twice.
+templ Stream(cursor uint64, channels ...string) {
+	@StreamAt("", cursor, channels...)
+}
+
+// StreamAt is Stream for a page that is a place, such as "note:"+id: while it's
+// open, its viewer is present there (k.Presence.Here, presence.Change), and
+// stream.Selector{Place} reaches it.
+templ StreamAt(place string, cursor uint64, channels ...string) {
+	<div hidden class="stream" hx-sse:connect={ streamURL(place, cursor, slices.Concat(channels, EnvFrom(ctx).Channels)) } hx-swap="none"></div>
+}
+
+func streamURL(place string, cursor uint64, channels []string) string {
+	slices.Sort(channels)
+	q := url.Values{"ch": slices.Compact(channels), "after": {strconv.FormatUint(cursor, 10)}}
+	if place != "" {
+		q.Set("place", place)
+	}
+	return "/stream?" + q.Encode()
+}
+
+// ActionPost is a plain (non-htmx) action form: the page reloads at next after the
+// change commits, or shows the error page. Use it on settings-style pages where a
+// fresh render is simpler than live partials. hx-confirm works here too.
+templ ActionPost(action, next string, attrs templ.Attributes) {
+	<form method="post" action={ templ.SafeURL("/a/" + action) } { attrs... }>
+		<input type="hidden" name="_key" value={ id.New().String() }/>
+		<input type="hidden" name="_next" value={ next }/>
+		{ children... }
+	</form>
+}

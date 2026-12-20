@@ -1,0 +1,11 @@
+-- Read model for [[.Name]]. It's rebuilt from the event log at any time: drop the
+-- table, reset the checkpoint, restart.
+CREATE TABLE [[.Table]] (
+    tenant     TEXT    NOT NULL,
+    id         TEXT    NOT NULL,
+    title      TEXT    NOT NULL,
+    version    INTEGER NOT NULL, -- log sequence of the [[.Item]]'s last event (optimistic concurrency)
+    created_at TEXT    NOT NULL,
+    updated_at TEXT    NOT NULL,
+    PRIMARY KEY (tenant, id)
+) STRICT, WITHOUT ROWID;

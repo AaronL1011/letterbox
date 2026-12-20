@@ -1,0 +1,173 @@
+package example
+
+import (
+	"time"
+
+	"github.com/aaronl1011/letterbox/internal/app/example/store"
+	"github.com/aaronl1011/letterbox/internal/platform/blob"
+	"github.com/aaronl1011/letterbox/internal/platform/i18n"
+	"github.com/aaronl1011/letterbox/internal/ui"
+)
+
+// Channel carries live note changes.
+const Channel = "example.notes"
+
+templ Page(notes []store.ListNotesRow, cursor uint64) {
+	@ui.Shell(i18n.T(ctx, msg.PageTitle())) {
+		@ui.Stream(cursor, Channel)
+		<section class="stack" data-gap="m">
+			<p class="eyebrow">@msg.Eyebrow()</p>
+			<h1>@msg.Title()</h1>
+			<p class="lede prose">@msg.Lede()</p>
+			@ui.ActionForm("example.create.v1", templ.Attributes{"class": "cluster", "data-reset": true, "data-write": true}) {
+				<label class="visually-hidden" for="new-note">@msg.NewLabel()</label>
+				<input id="new-note" class="input grow" name="title" required maxlength="200" placeholder={ i18n.T(ctx, msg.NewPlaceholder()) } autocomplete="off" data-hotkey="n" data-command={ i18n.T(ctx, msg.NewCommand()) }/>
+				<button class="btn primary">@msg.Add()</button>
+			}
+			// Drag a handle (or focus it and use Space and the arrow keys) to reorder.
+			// The list is a synced collection (ui.Prototype): its actions show at once
+			// and queue while offline (catalog.Offline in catalog.go).
+			<sortable-list action="example.move.v1" item-field="note_id" after-field="after" label-field="title">
+				<ul id="notes" class="notes stack" data-gap="2xs" role="list" data-collection="notes" data-order="rank">
+					for _, n := range notes {
+						@Row(n)
+					}
+				</ul>
+			</sortable-list>
+			<p class="notes-empty muted">@msg.Empty()</p>
+			@ui.Prototype("notes") {
+				@Row(store.ListNotesRow{ID: ui.ProtoID})
+			}
+			@ui.ActionForm("example.clear_done.v1", templ.Attributes{"data-write": true, "hx-confirm": i18n.T(ctx, msg.ClearDoneConfirm())}) {
+				<button class="btn ghost" data-command={ i18n.T(ctx, msg.ClearDoneCommand()) }>@msg.ClearDone()</button>
+			}
+		</section>
+	}
+}
+
+// Row is one note. Its data-<field> attributes are the note's server state, and
+// data-bind shows fields in the markup, so the page can apply a change before the
+// server has it (see ui.Prototype).
+templ Row(n store.ListNotesRow) {
+	<li id={ rowID(n.ID.String()) } class="note card cluster" data-id={ n.ID.String() } data-title={ n.Title } data-done={ boolStr(n.Done) } data-rank={ n.Rank }>
+		<button type="button" class="btn ghost check" data-handle data-write aria-label={ i18n.T(ctx, msg.Move()) } aria-describedby={ "title-" + n.ID.String() }>⠿</button>
+		@ui.ActionForm("example.set_done.v1", templ.Attributes{"data-write": true}) {
+			<input type="hidden" name="note_id" value={ n.ID.String() }/>
+			<button class="btn ghost check done-toggle" name="done" value={ boolStr(!n.Done) } aria-pressed={ boolStr(n.Done) } aria-label={ i18n.T(ctx, msg.Done()) } data-bind="value:!done aria-pressed:done"></button>
+		}
+		@ui.ActionForm("example.rename.v1", templ.Attributes{"class": "grow", "hx-trigger": "change", "hx-sync": "this:replace", "data-readonly": true}) {
+			<input type="hidden" name="note_id" value={ n.ID.String() }/>
+			<label class="visually-hidden" for={ "title-" + n.ID.String() }>@msg.NoteTitle()</label>
+			<input id={ "title-" + n.ID.String() } class="input bare" name="title" value={ n.Title } required maxlength="200" data-bind="value:title"/>
+		}
+		if f := attachment(n.Attachment); !f.IsZero() {
+			<a class="btn ghost" href={ templ.SafeURL(f.URL()) } target="_blank" title={ f.Name } aria-label={ i18n.T(ctx, msg.Attachment(f.Name)) }>📎</a>
+		}
+		<a class="btn ghost" { ui.OpenModal(historyURL(n.ID.String()))... } aria-label={ i18n.T(ctx, msg.History()) } aria-describedby={ "title-" + n.ID.String() }>⏱</a>
+		@ui.ActionForm("example.delete.v1", templ.Attributes{"data-write": true}) {
+			<input type="hidden" name="note_id" value={ n.ID.String() }/>
+			<button class="btn ghost" aria-label={ i18n.T(ctx, msg.Delete()) } aria-describedby={ "title-" + n.ID.String() }>✕</button>
+		}
+	</li>
+}
+
+// Stream partials: rendered once per event, morphed into every subscribed tab.
+templ appended(n store.ListNotesRow) {
+	<hx-partial hx-target="#notes" hx-swap="beforeend">
+		@Row(n)
+	</hx-partial>
+}
+
+templ morphed(n store.ListNotesRow) {
+	<hx-partial hx-target={ "#" + rowID(n.ID.String()) } hx-swap="outerMorph">
+		@Row(n)
+	</hx-partial>
+}
+
+// reordered morphs the whole list into the new order: rows keep their identity (and
+// focus), so only the moved one changes place.
+templ reordered(notes []store.ListNotesRow) {
+	<hx-partial hx-target="#notes" hx-swap="innerMorph">
+		for _, n := range notes {
+			@Row(n)
+		}
+	</hx-partial>
+}
+
+// attached updates a note's row and, if it's open, its history dialog.
+templ attached(n store.ListNotesRow) {
+	@morphed(n)
+	<hx-partial hx-target={ "#attachment-" + n.ID.String() } hx-swap="outerMorph">
+		@Attachment(n.ID.String(), attachment(n.Attachment))
+	</hx-partial>
+}
+
+templ historyModal(asDialog bool, n store.GetNoteRow, entries []entry) {
+	@ui.Modal(asDialog, "note-history", i18n.T(ctx, msg.HistoryTitle(n.Title))) {
+		<div class="stack" data-gap="m">
+			@Attachment(n.ID.String(), attachment(n.Attachment))
+			@History(entries)
+		</div>
+	}
+}
+
+// Attachment shows a note's file and a form to attach one. The file input is an
+// ordinary multipart form field: the action stores it (blob.File in catalog.go).
+templ Attachment(noteID string, f blob.File) {
+	<section id={ "attachment-" + noteID } class="stack" data-gap="xs">
+		if !f.IsZero() {
+			if f.Image() {
+				<img class="attachment-preview" src={ f.URL() } alt={ f.Name }/>
+			}
+			<p><a href={ templ.SafeURL(f.URL()) } target="_blank">📎 { f.Name }</a> <span class="muted">{ blob.HumanSize(f.Size) }</span></p>
+		}
+		@ui.ActionForm("example.attach.v1", templ.Attributes{"class": "cluster", "enctype": "multipart/form-data", "data-reset": true, "data-write": true}) {
+			<input type="hidden" name="note_id" value={ noteID }/>
+			<label class="visually-hidden" for={ "file-" + noteID }>@msg.File()</label>
+			<input id={ "file-" + noteID } class="input grow" type="file" name="file" required accept="image/*,application/pdf,text/*"/>
+			<button class="btn">
+				if f.IsZero() {
+					@msg.Attach()
+				} else {
+					@msg.Replace()
+				}
+			</button>
+		}
+	</section>
+}
+
+// History lists a note's events, straight from the log: who did what, when.
+templ History(entries []entry) {
+	<p class="muted">@msg.HistoryCount(len(entries))</p>
+	<ol class="history stack" data-gap="xs">
+		for _, e := range entries {
+			<li>
+				<strong>{ e.Who }</strong> @e.What
+				<br/>
+				<time datetime={ e.At.UTC().Format(time.RFC3339) }>{ e.At.Format("2 Jan 15:04:05") }</time>
+			</li>
+		}
+	</ol>
+}
+
+templ removed(noteID string) {
+	<hx-partial hx-target={ "#" + rowID(noteID) } hx-swap="delete"></hx-partial>
+}
+
+// notesView is the example.show.v1 view: a read-only list, linking to the notes.
+templ notesView(notes []store.ListNotesRow) {
+	if len(notes) == 0 {
+		<p class="muted">@msg.NoneMatch()</p>
+	} else {
+		<ul class="rows stack" data-gap="2xs" role="list">
+			for _, n := range notes {
+				<li class="cluster">
+					if n.Done {
+						<span aria-label={ i18n.T(ctx, msg.Done()) }>✓</span>
+					}
+					<a href={ templ.SafeURL("/example#" + rowID(n.ID.String())) }>{ n.Title }</a>
+				</li>
+			}
+		</ul>
+	}
+}

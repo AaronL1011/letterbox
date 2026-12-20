@@ -1,0 +1,58 @@
+package ui
+
+import "github.com/aaronl1011/letterbox/internal/platform/i18n"
+
+// CommandPalette is the ⌘K / Ctrl+K palette in the shell header. It offers:
+//
+//   - commands modules register (k.AddCommand): places to go, filtered by viewer;
+//   - controls on the current page marked data-command="Label" (buttons are clicked,
+//     inputs focused), so a page's actions are one keystroke away;
+//   - results from search providers (k.AddSearch), fetched from /_search as you type.
+//
+// Without JavaScript it isn't shown; every command is also a normal link or control.
+templ CommandPalette() {
+	<command-palette data-search?={ EnvFrom(ctx).Search }>
+		<button type="button" class="btn ghost palette-open" hidden aria-keyshortcuts="Meta+K Control+K">
+			<span>@msg.Search()</span>
+			<kbd data-mod>K</kbd>
+		</button>
+		<dialog class="dialog palette" aria-label={ t(ctx, msg.PaletteLabel()) } closedby="any">
+			<input
+				class="input palette-input"
+				type="text"
+				role="combobox"
+				aria-expanded="true"
+				aria-controls="palette-list"
+				aria-autocomplete="list"
+				aria-label={ t(ctx, msg.PaletteInput()) }
+				placeholder={ t(ctx, msg.PalettePlaceholder()) }
+				autocomplete="off"
+				spellcheck="false"
+			/>
+			<ul id="palette-list" class="palette-list" role="listbox" aria-label={ t(ctx, msg.PaletteList()) }>
+				for _, c := range visibleCommands(ctx) {
+					@commandOption(c, false)
+				}
+			</ul>
+			<p class="palette-empty muted">@msg.PaletteEmpty()</p>
+		</dialog>
+	</command-palette>
+}
+
+// SearchResults is the /_search response: options the palette appends.
+templ SearchResults(cs []Command) {
+	for _, c := range cs {
+		@commandOption(c, true)
+	}
+}
+
+templ commandOption(c Command, remote bool) {
+	<li role="option" data-keywords={ c.Keywords } data-remote?={ remote }>
+		<a href={ templ.SafeURL(c.Href) } tabindex="-1">
+			<span>{ t(ctx, i18n.Msg{Key: c.Label}) }</span>
+			if c.Group != "" {
+				<small>{ t(ctx, i18n.Msg{Key: c.Group}) }</small>
+			}
+		</a>
+	</li>
+}

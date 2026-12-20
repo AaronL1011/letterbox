@@ -1,0 +1,19 @@
+/*
+ * Entry stylesheet. Layer order is declared once, here, so specificity never fights:
+ * later layers win, and unlayered CSS (avoid it) beats them all.
+ * esbuild bundles and minifies the imports. Authoring is plain, modern CSS.
+ *
+ * web/theme/ is the app's: its token values (theme, after the template's tokens)
+ * and its components (app, after the template's). Template upgrades never touch it.
+ */
+@layer reset, tokens, theme, base, layout, components, app, utilities, transitions;
+
+@import "reset.css" layer(reset);
+@import "tokens.css" layer(tokens);
+@import "../theme/tokens.css" layer(theme);
+@import "base.css" layer(base);
+@import "layout.css" layer(layout);
+@import "components.css" layer(components);
+@import "../theme/app.css" layer(app);
+@import "utilities.css" layer(utilities);
+@import "transitions.css" layer(transitions);

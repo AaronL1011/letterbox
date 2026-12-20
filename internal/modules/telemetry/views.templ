@@ -1,0 +1,106 @@
+package telemetry
+
+import (
+	"fmt"
+	"net/url"
+	"time"
+
+	"github.com/aaronl1011/letterbox/internal/ui"
+)
+
+templ tracesPage(list []summary, q string) {
+	@ui.Shell("Traces") {
+		<section class="stack" data-gap="m">
+			<p class="eyebrow">Development</p>
+			<h1>Traces</h1>
+			<p class="lede">The latest traces on this node, newest first. Each follows a change from the request through its events, projections, stream deliveries, reactors and jobs.</p>
+			<form class="cluster" action={ templ.SafeURL(DevPath) } method="get" role="search">
+				<input type="search" name="q" value={ q } placeholder="Filter by name" aria-label="Filter traces"/>
+				<button class="btn ghost">Filter</button>
+			</form>
+			<div id="traces" hx-get={ DevPath + "?q=" + url.QueryEscape(q) } hx-trigger="every 2s" hx-swap="innerMorph">
+				@traceList(list)
+			</div>
+		</section>
+	}
+}
+
+templ traceList(list []summary) {
+	if len(list) == 0 {
+		<p class="muted">Nothing yet. Make a change in another tab.</p>
+	} else {
+		<ul class="trace-list" role="list">
+			for _, s := range list {
+				<li id={ "t-" + s.ID }>
+					<a href={ templ.SafeURL(DevPath + "/" + s.ID) } class="cluster" data-justify="between">
+						<span>
+							if s.Err {
+								<span class="badge danger">error</span>
+							}
+							<strong>{ s.Name }</strong>
+						</span>
+						<span class="muted">{ fmt.Sprintf("%d spans", s.Spans) } · { ms(s.Took) } · <time datetime={ s.Start.UTC().Format("2006-01-02T15:04:05.000Z") }>{ s.Start.Format("15:04:05") }</time></span>
+					</a>
+				</li>
+			}
+		</ul>
+	}
+}
+
+templ tracePage(id string, rows []row) {
+	@ui.Shell("Trace") {
+		<section class="stack" data-gap="m">
+			<p class="eyebrow"><a href={ templ.SafeURL(DevPath) }>Traces</a></p>
+			<h1>{ rows[0].Name }</h1>
+			<p class="muted">Trace <code>{ id }</code> · { fmt.Sprintf("%d spans", len(rows)) } · { ms(total(rows)) }</p>
+			<div class="waterfall" role="list">
+				for _, r := range rows {
+					<details class="wf-row" role="listitem" data-error?={ r.Err != "" }>
+						<summary>
+							<span class="wf-name">
+								for range r.Depth {
+									<i class="wf-indent"></i>
+								}
+								{ r.Name }
+								if k := kindLabel(r.Kind); k != "" {
+									<span class="muted">{ k }</span>
+								}
+							</span>
+							<svg class="wf-bar" viewBox="0 0 1000 10" preserveAspectRatio="none" aria-hidden="true">
+								<rect x={ fmt.Sprintf("%.1f", r.Offset) } width={ fmt.Sprintf("%.1f", r.Width) } height="10" rx="2"></rect>
+							</svg>
+							<span class="wf-took">{ ms(r.Took()) }</span>
+						</summary>
+						<dl class="wf-attrs">
+							<dt>starts</dt>
+							<dd>+{ ms(r.At) }</dd>
+							if r.Err != "" {
+								<dt>error</dt>
+								<dd>{ r.Err }</dd>
+							}
+							for _, a := range r.Attrs {
+								<dt>{ a.Key }</dt>
+								<dd>{ a.Value }</dd>
+							}
+							for _, e := range r.Events {
+								<dt>event</dt>
+								<dd>{ e }</dd>
+							}
+							for _, l := range r.Links {
+								<dt>linked</dt>
+								<dd><a href={ templ.SafeURL(DevPath + "/" + l.TraceID().String()) }>{ l.TraceID().String() }</a></dd>
+							}
+						</dl>
+					</details>
+				}
+			</div>
+		</section>
+	}
+}
+
+func total(rows []row) (d time.Duration) {
+	for _, r := range rows {
+		d = max(d, r.At+r.Took())
+	}
+	return d
+}

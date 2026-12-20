@@ -1,0 +1,17 @@
+.visually-hidden:not(:focus-within, :active) {
+  position: absolute !important;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.mono { font-family: var(--font-mono); }
+.text-center { text-align: center; }
+.full { inline-size: 100%; }
+
+.grow { flex: 1 1 0; min-inline-size: 0; }
+/* In a row that wraps, growing starts from a usable width, so its neighbours wrap
+   under it on a narrow screen instead of squeezing it to nothing. */
+.cluster > .grow { flex-basis: var(--grow-min, 12rem); }

@@ -1,0 +1,61 @@
+package [[.Name]]
+
+import (
+	"[[.Module]]/internal/app/[[.Name]]/store"
+	"[[.Module]]/internal/ui"
+)
+
+// Channel carries live [[.Item]] changes to the module's pages.
+const Channel = "[[.Name]]"
+
+templ Page(rows []store.List[[.Types]]Row, cursor uint64) {
+	@ui.Shell("[[.Title]]") {
+		@ui.Stream(cursor, Channel)
+		<section class="stack" data-gap="m">
+			<h1>[[.Title]]</h1>
+			@ui.ActionForm("[[.Name]].create.v1", templ.Attributes{"class": "cluster", "data-reset": true, "data-write": true}) {
+				<label class="visually-hidden" for="new-[[.Item]]">New [[.Item]]</label>
+				<input id="new-[[.Item]]" class="input grow" name="title" required maxlength="200" placeholder="New [[.Item]]…" autocomplete="off" data-command="New [[.Item]]"/>
+				<button class="btn primary">Add</button>
+			}
+			<ul id="[[.Name]]" class="stack" data-gap="2xs" role="list">
+				for _, x := range rows {
+					@Row(x)
+				}
+			</ul>
+		</section>
+	}
+}
+
+// Row is one [[.Item]]. The page and the stream partials both render it.
+templ Row(x store.List[[.Types]]Row) {
+	<li id={ rowID(x.ID.String()) } class="card cluster">
+		@ui.ActionForm("[[.Name]].rename.v1", templ.Attributes{"class": "grow", "hx-trigger": "change", "hx-sync": "this:replace", "data-readonly": true}) {
+			<input type="hidden" name="[[.Item]]_id" value={ x.ID.String() }/>
+			<label class="visually-hidden" for={ "title-" + x.ID.String() }>Title</label>
+			<input id={ "title-" + x.ID.String() } class="input bare" name="title" value={ x.Title } required maxlength="200"/>
+		}
+		@ui.ActionForm("[[.Name]].delete.v1", templ.Attributes{"data-write": true, "hx-confirm": "Delete “" + x.Title + "”?"}) {
+			<input type="hidden" name="[[.Item]]_id" value={ x.ID.String() }/>
+			<button class="btn ghost" aria-label="Delete">✕</button>
+		}
+	</li>
+}
+
+// Stream partials: each says where its markup goes.
+
+templ appended(x store.List[[.Types]]Row) {
+	<hx-partial hx-target="#[[.Name]]" hx-swap="beforeend">
+		@Row(x)
+	</hx-partial>
+}
+
+templ morphed(x store.List[[.Types]]Row) {
+	<hx-partial hx-target={ "#" + rowID(x.ID.String()) } hx-swap="outerMorph">
+		@Row(x)
+	</hx-partial>
+}
+
+templ removed(id string) {
+	<hx-partial hx-target={ "#" + rowID(id) } hx-swap="delete"></hx-partial>
+}

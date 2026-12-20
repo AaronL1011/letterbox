@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": ["web/**/*.ts", "web/**/*.css", "web/**/*.json", "!web/dist", "!web/third_party", "!web/gen"]
+  },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 110 },
+  "linter": { "rules": { "preset": "recommended", "complexity": { "noImportantStyles": "off" } } },
+  "javascript": { "formatter": { "quoteStyle": "double", "semicolons": "always" } },
+  "css": { "formatter": { "enabled": false }, "linter": { "enabled": true } }
+}

@@ -1,0 +1,33 @@
+package [[.Name]]
+
+import (
+	"context"
+	"database/sql"
+	"time"
+
+	"[[.Module]]/internal/app/[[.Name]]/store"
+	"[[.Module]]/internal/platform/catalog"
+	"[[.Module]]/internal/platform/projection"
+)
+
+// Projections apply facts to the read model. They're deterministic, they don't
+// validate, and they touch only this module's tables.
+
+func project(p *projection.Projector) {
+	projection.On(p, func(ctx context.Context, tx *sql.Tx, e catalog.Event[ [[.Type]]Created]) error {
+		return store.New(tx).Insert[[.Type]](ctx, store.Insert[[.Type]]Params{
+			Tenant: e.Tenant, ID: e.Data.[[.Type]]ID, Title: e.Data.Title,
+			Version: int64(e.Seq), CreatedAt: ts(e.Time), UpdatedAt: ts(e.Time),
+		})
+	})
+	projection.On(p, func(ctx context.Context, tx *sql.Tx, e catalog.Event[ [[.Type]]Renamed]) error {
+		return store.New(tx).Rename[[.Type]](ctx, store.Rename[[.Type]]Params{
+			Title: e.Data.Title, Version: int64(e.Seq), UpdatedAt: ts(e.Time), Tenant: e.Tenant, ID: e.Data.[[.Type]]ID,
+		})
+	})
+	projection.On(p, func(ctx context.Context, tx *sql.Tx, e catalog.Event[ [[.Type]]Deleted]) error {
+		return store.New(tx).Delete[[.Type]](ctx, store.Delete[[.Type]]Params{Tenant: e.Tenant, ID: e.Data.[[.Type]]ID})
+	})
+}
+
+func ts(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }

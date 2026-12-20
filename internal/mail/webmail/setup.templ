@@ -1,0 +1,357 @@
+package webmail
+
+import (
+	"fmt"
+
+	"github.com/aaronl1011/letterbox/internal/mail/addresses"
+	"github.com/aaronl1011/letterbox/internal/ui"
+)
+
+templ setupPage(data setupPageData) {
+	@ui.Page("Mailboxes & addresses") {
+		<div class="lb-setup-shell">
+			<header class="lb-setup-header">
+				<a class="lb-brand" href="/">
+					<span class="lb-brand-mark" aria-hidden="true">
+						@letterboxMark()
+					</span>
+					<span>letterbox</span>
+				</a>
+				<a class="lb-btn-secondary" href="/">← Back to mail</a>
+			</header>
+			<main class="lb-setup-main">
+				<div class="lb-setup-intro">
+					<h1>Mailboxes &amp; addresses</h1>
+					<p>Connect your IMAP mailboxes, group addresses into areas, and route aliases or wildcards calmly.</p>
+				</div>
+				if data.Notice != "" {
+					<div class="lb-banner lb-banner-ok" role="status">{ data.Notice }</div>
+				}
+				if data.ErrorMsg != "" {
+					<div class="lb-banner lb-banner-err" role="alert">{ data.ErrorMsg }</div>
+				}
+
+				<!-- Section 1: Connect a mailbox with automatic server lookup -->
+				<section class="lb-setup-card" aria-labelledby="connect-heading">
+					<h2 id="connect-heading">Connect a mailbox</h2>
+					<p class="lb-setup-sub">Enter an email address to look up IMAP and SMTP servers automatically before entering your password.</p>
+					@connectMailboxForm(data.Form, data.Areas, "")
+				</section>
+
+				<!-- Section 2: Connected mailboxes -->
+				<section class="lb-setup-card" aria-labelledby="connected-heading">
+					<h2 id="connected-heading">Connected mailboxes</h2>
+					if len(data.Accounts) == 0 {
+						<p class="lb-muted-line">No mailboxes connected yet.</p>
+					} else {
+						<ul class="lb-setup-list">
+							for _, a := range data.Accounts {
+								<li class="lb-setup-item">
+									<div>
+										<strong>{ a.PrimaryEmail }</strong>
+										<div class="lb-item-meta">
+											<span>{ a.IMAPHost }</span>
+											if a.ProviderHint != "" {
+												<span>· { a.ProviderHint }</span>
+											}
+											if a.LastError != "" {
+												<span class="lb-item-err">· { a.LastError }</span>
+											} else if a.LastSyncedAt != "" {
+												<span>· Synced { formatListTime(a.LastSyncedAt) }</span>
+											} else {
+												<span>· Syncing…</span>
+											}
+										</div>
+									</div>
+									<div class="lb-item-actions">
+										<form method="post" action={ templ.SafeURL("/setup/accounts/" + a.ID + "/sync") }>
+											<button class="lb-btn-secondary" type="submit">Sync now</button>
+										</form>
+										<form method="post" action={ templ.SafeURL("/setup/accounts/" + a.ID + "/delete") }>
+											<button class="lb-btn-ghost" type="submit">Disconnect</button>
+										</form>
+									</div>
+								</li>
+							}
+						</ul>
+					}
+				</section>
+
+				<!-- Section 3: Your addresses & rules -->
+				<section class="lb-setup-card" aria-labelledby="addresses-heading">
+					<h2 id="addresses-heading">Your addresses &amp; wildcards</h2>
+					<p class="lb-setup-sub">Map explicit aliases (like <code>read@</code> or <code>dev@</code>) and wildcard subdomains (like <code>*@mail.yourdomain.com</code>) to an Area and starting view.</p>
+					if len(data.Rules) > 0 {
+						<ul class="lb-setup-list">
+							for _, r := range data.Rules {
+								<li class="lb-setup-item">
+									<div>
+										<strong>{ r.Pattern }</strong>
+										if r.FriendlyName != "" && r.FriendlyName != r.Pattern {
+											<span class="lb-rule-friendly">· { r.FriendlyName }</span>
+										}
+										<div class="lb-item-meta">
+											if acct, ok := data.AccountByID[r.AccountID]; ok {
+												<span>via { acct.PrimaryEmail }</span>
+											}
+											if name := data.AreaNames[r.AreaID]; name != "" {
+												<span>· { name }</span>
+											}
+											<span>· { destLabel(r.DefaultDestination, r.SuppressInbox) }</span>
+											<span>· { sendLabel(r.SendPolicy) }</span>
+										</div>
+									</div>
+									<div class="lb-item-actions">
+										if acct, ok := data.AccountByID[r.AccountID]; !ok || acct.PrimaryEmail != r.Pattern {
+											<form method="post" action={ templ.SafeURL("/setup/addresses/" + r.ID + "/delete") }>
+												<button class="lb-btn-ghost" type="submit">Remove</button>
+											</form>
+										}
+									</div>
+								</li>
+							}
+						</ul>
+					}
+					if len(data.Accounts) > 0 {
+						<form class="lb-form-grid lb-form-divider" method="post" action="/setup/addresses">
+							<h3>Add an address or wildcard rule</h3>
+							<div class="lb-field-row">
+								<label class="lb-field">
+									<span>Address or pattern</span>
+									<input name="pattern" type="text" placeholder="read@yourdomain.com or *@mail.yourdomain.com" required/>
+								</label>
+								<label class="lb-field">
+									<span>Friendly name</span>
+									<input name="friendly_name" type="text" placeholder="Reading, Shopping, Mail subdomain…"/>
+								</label>
+							</div>
+							<div class="lb-field-row">
+								<label class="lb-field">
+									<span>Receiving mailbox</span>
+									<select name="account_id" required>
+										for _, a := range data.Accounts {
+											<option value={ a.ID }>{ a.PrimaryEmail }</option>
+										}
+									</select>
+								</label>
+								<label class="lb-field">
+									<span>Area</span>
+									<select name="area_id" required>
+										for _, a := range data.Areas {
+											<option value={ a.ID }>{ a.Name }</option>
+										}
+									</select>
+								</label>
+							</div>
+							<div class="lb-field-row">
+								<label class="lb-field">
+									<span>Incoming mail lands in</span>
+									<select name="default_destination">
+										<option value="inbox">Inbox</option>
+										<option value="reading">Reading</option>
+										<option value="receipts">Receipts</option>
+									</select>
+								</label>
+								<label class="lb-field">
+									<span>Sending permission</span>
+									<select name="send_policy">
+										<option value="via_mailbox">Can reply via parent mailbox</option>
+										<option value="disabled">Receive-only (reply from mailbox primary)</option>
+										<option value="via_identity">Can reply via dedicated SMTP identity</option>
+									</select>
+								</label>
+							</div>
+							<div class="lb-form-actions">
+								<button class="lb-btn-primary" type="submit">Save address rule</button>
+							</div>
+						</form>
+					}
+				</section>
+
+				<!-- Section 4: Areas -->
+				<section class="lb-setup-card" aria-labelledby="areas-heading">
+					<h2 id="areas-heading">Areas</h2>
+					<p class="lb-setup-sub">Areas group mail across any combination of mailboxes and domains.</p>
+					<div class="lb-area-chips">
+						for _, a := range data.Areas {
+							<span class="lb-area-chip">{ a.Name }</span>
+						}
+					</div>
+					<form class="lb-inline-form" method="post" action="/setup/areas">
+						<label class="lb-sr-only" for="newAreaName">New area name</label>
+						<input id="newAreaName" name="name" type="text" placeholder="Add an area (e.g. Side projects, Family)" required/>
+						<button class="lb-btn-secondary" type="submit">Add area</button>
+					</form>
+				</section>
+			</main>
+		</div>
+	}
+}
+
+templ connectMailboxForm(form connectFormState, areas []addresses.Area, errMsg string) {
+	<div id="connectMailboxBlock">
+		<!-- Step 1: Discover from email only (never sends password) -->
+		<form
+			class="lb-discover-row"
+			method="post"
+			action="/setup/discover"
+			hx-post="/setup/discover"
+			hx-target="#connectMailboxBlock"
+			hx-swap="outerHTML"
+		>
+			<label class="lb-field lb-grow">
+				<span>Email address</span>
+				<input
+					name="email"
+					type="email"
+					value={ form.Email }
+					placeholder="mail@aaronlewis.online"
+					autocomplete="email"
+					required
+				/>
+			</label>
+			<input type="hidden" name="area_id" value={ form.AreaID }/>
+			<button class="lb-btn-secondary lb-align-end" type="submit">Find mail server</button>
+		</form>
+
+		if form.DiscoverNote != "" {
+			<p class={ "lb-discover-note", templ.KV("lb-discover-found", form.Discovered) }>
+				{ form.DiscoverNote }
+				if form.Discovered {
+					<span class="lb-discovered-hosts">
+						IMAP { form.IMAPHost }:{ fmt.Sprintf("%d", form.IMAPPort) } · SMTP { form.SMTPHost }:{ fmt.Sprintf("%d", form.SMTPPort) }
+					</span>
+				}
+			</p>
+		}
+		if errMsg != "" {
+			<p class="lb-item-err">{ errMsg }</p>
+		}
+
+		<!-- Step 2: Confirm & enter password -->
+		<form class="lb-form-grid" method="post" action="/setup/accounts">
+			<input type="hidden" name="provider_hint" value={ form.ProviderHint }/>
+			if form.Email == "" {
+				<div class="lb-field-row">
+					<label class="lb-field">
+						<span>Email address</span>
+						<input name="email" type="email" placeholder="mail@aaronlewis.online" required/>
+					</label>
+					<label class="lb-field">
+						<span>Mailbox password</span>
+						<input name="password" type="password" autocomplete="current-password" required/>
+					</label>
+					<label class="lb-field">
+						<span>Default area</span>
+						<select name="area_id">
+							for _, a := range areas {
+								<option value={ a.ID } selected?={ a.ID == form.AreaID }>{ a.Name }</option>
+							}
+						</select>
+					</label>
+				</div>
+			} else {
+				<input type="hidden" name="email" value={ form.Email }/>
+				<div class="lb-field-row">
+					<label class="lb-field">
+						<span>Mailbox password (for { form.Email })</span>
+						<input name="password" type="password" autocomplete="current-password" required/>
+					</label>
+					<label class="lb-field">
+						<span>Default area</span>
+						<select name="area_id">
+							for _, a := range areas {
+								<option value={ a.ID } selected?={ a.ID == form.AreaID }>{ a.Name }</option>
+							}
+						</select>
+					</label>
+				</div>
+			}
+
+			<details class="lb-server-details" open?={ form.ShowManual || !form.Discovered }>
+				<summary>Server details (IMAP &amp; SMTP)</summary>
+				<div class="lb-field-row">
+					<label class="lb-field">
+						<span>IMAP host</span>
+						<input name="imap_host" type="text" value={ form.IMAPHost } placeholder="imap.migadu.com" required/>
+					</label>
+					<label class="lb-field lb-field-sm">
+						<span>Port</span>
+						<input name="imap_port" type="number" value={ fmt.Sprintf("%d", form.IMAPPort) } required/>
+					</label>
+					<label class="lb-field lb-field-sm">
+						<span>Security</span>
+						<select name="imap_tls">
+							<option value="tls" selected?={ form.IMAPTLS != "starttls" }>TLS (993)</option>
+							<option value="starttls" selected?={ form.IMAPTLS == "starttls" }>STARTTLS (143)</option>
+						</select>
+					</label>
+				</div>
+				<div class="lb-field-row">
+					<label class="lb-field">
+						<span>SMTP host</span>
+						<input name="smtp_host" type="text" value={ form.SMTPHost } placeholder="smtp.migadu.com" required/>
+					</label>
+					<label class="lb-field lb-field-sm">
+						<span>Port</span>
+						<input name="smtp_port" type="number" value={ fmt.Sprintf("%d", form.SMTPPort) } required/>
+					</label>
+					<label class="lb-field lb-field-sm">
+						<span>Security</span>
+						<select name="smtp_tls">
+							<option value="tls" selected?={ form.SMTPTLS != "starttls" }>TLS (465)</option>
+							<option value="starttls" selected?={ form.SMTPTLS == "starttls" }>STARTTLS (587)</option>
+						</select>
+					</label>
+				</div>
+				<div class="lb-field-row">
+					<label class="lb-field">
+						<span>Login username (optional)</span>
+						<input name="username" type="text" value={ form.Username } placeholder="Defaults to email address"/>
+					</label>
+					<label class="lb-field">
+						<span>Archive folder</span>
+						<input name="archive_mailbox" type="text" value={ form.ArchiveMailbox }/>
+					</label>
+					<label class="lb-field">
+						<span>Sent folder</span>
+						<input name="sent_mailbox" type="text" value={ form.SentMailbox }/>
+					</label>
+				</div>
+				<label class="lb-check">
+					<input type="checkbox" name="append_sent" value="1" checked?={ form.AppendSent }/>
+					<span>Save a copy to Sent after SMTP submission (recommended for Migadu)</span>
+				</label>
+			</details>
+
+			<div class="lb-form-actions">
+				<button class="lb-btn-primary" type="submit">Test &amp; connect mailbox</button>
+			</div>
+		</form>
+	</div>
+}
+
+func destLabel(dest string, suppress bool) string {
+	if suppress {
+		return "Kept out of Inbox"
+	}
+	switch dest {
+	case addresses.DestReading:
+		return "Reading"
+	case addresses.DestReceipts:
+		return "Receipts"
+	default:
+		return "Inbox"
+	}
+}
+
+func sendLabel(policy string) string {
+	switch policy {
+	case addresses.SendViaMailbox:
+		return "Can reply"
+	case addresses.SendViaIdentity:
+		return "Can reply (dedicated SMTP)"
+	default:
+		return "Receive-only"
+	}
+}

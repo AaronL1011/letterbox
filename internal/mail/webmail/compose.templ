@@ -1,0 +1,252 @@
+package webmail
+
+import (
+	"net/url"
+	"strings"
+
+	"github.com/aaronl1011/letterbox/internal/mail/sender"
+	"github.com/aaronl1011/letterbox/internal/mail/storage"
+	"github.com/aaronl1011/letterbox/internal/ui"
+)
+
+templ composePageView(data composePageData) {
+	@ui.Page("Write a message") {
+		<div class="lb-setup-shell">
+			<header class="lb-setup-header">
+				<a class="lb-brand" href="/">
+					<span class="lb-brand-mark" aria-hidden="true">
+						@letterboxMark()
+					</span>
+					<span>letterbox</span>
+				</a>
+				<a class="lb-text-button" href="/">← Back to mail</a>
+			</header>
+			<main class="lb-setup-main">
+				if data.Notice != "" {
+					<div class="lb-banner lb-banner-ok" role="status">{ data.Notice }</div>
+				}
+				if data.ErrorMsg != "" {
+					<div class="lb-banner lb-banner-err" role="alert">{ data.ErrorMsg }</div>
+				}
+				if !data.HasAccounts {
+					<section class="lb-setup-card">
+						<p class="lb-muted-line">Connect a mailbox in <a class="lb-inline-link" href="/setup">Mailboxes &amp; addresses</a> before sending mail.</p>
+					</section>
+				} else {
+					<section class="lb-compose-sheet" aria-label="Compose message">
+						<header class="lb-compose-head">
+							<h1>
+								if data.Form.DraftID != "" {
+									Draft
+								} else {
+									New message
+								}
+							</h1>
+						</header>
+						<form method="post" action="/mail/send">
+							<input type="hidden" name="draft_id" value={ data.Form.DraftID }/>
+							<input type="hidden" name="account_id" value={ data.Form.AccountID }/>
+							<input type="hidden" name="reply_to_msg_id" value={ data.Form.ReplyToMsgID }/>
+							<input type="hidden" name="in_reply_to" value={ data.Form.InReplyTo }/>
+							<input type="hidden" name="references_hdr" value={ data.Form.ReferencesHdr }/>
+							if data.Form.ReturnURL != "" {
+								<input type="hidden" name="return_url" value={ data.Form.ReturnURL }/>
+							}
+
+							<div class="lb-compose-fields">
+								<div class="lb-compose-field">
+									<label for="composeFrom">From</label>
+									<input
+										id="composeFrom"
+										name="from_address"
+										type="email"
+										list="sendableAddresses"
+										value={ data.Form.FromAddress }
+										placeholder="mail@aaronlewis.online"
+										required
+									/>
+									<datalist id="sendableAddresses">
+										for _, opt := range data.SendOptions {
+											if !opt.IsWildcard {
+												<option value={ opt.Address }>{ opt.Label }</option>
+											}
+										}
+									</datalist>
+								</div>
+								<div class="lb-compose-field">
+									<label for="composeTo">To</label>
+									<input
+										id="composeTo"
+										name="to"
+										type="text"
+										value={ data.Form.ToRaw }
+										placeholder="name@example.com"
+										required
+									/>
+								</div>
+								<div class="lb-compose-field">
+									<label for="composeSubject">Subject</label>
+									<input
+										id="composeSubject"
+										name="subject"
+										type="text"
+										value={ data.Form.Subject }
+									/>
+								</div>
+								<details class="lb-compose-cc" open?={ data.Form.CcRaw != "" || data.Form.BccRaw != "" }>
+									<summary>Cc / Bcc</summary>
+									<div class="lb-compose-field">
+										<label for="composeCc">Cc</label>
+										<input id="composeCc" name="cc" type="text" value={ data.Form.CcRaw } placeholder="Optional"/>
+									</div>
+									<div class="lb-compose-field">
+										<label for="composeBcc">Bcc</label>
+										<input id="composeBcc" name="bcc" type="text" value={ data.Form.BccRaw } placeholder="Optional"/>
+									</div>
+								</details>
+							</div>
+
+							<textarea
+								class="lb-compose-textarea"
+								name="body_text"
+								aria-label="Message body"
+								placeholder="Write your message…"
+							>{ data.Form.BodyText }</textarea>
+
+							<footer class="lb-compose-footer">
+								<div class="lb-compose-footer-left">
+									if hasWildcardSendOption(data.SendOptions) {
+										<small>
+											Wildcards allowed:
+											for _, opt := range data.SendOptions {
+												if opt.IsWildcard {
+													<span> { opt.Address }</span>
+												}
+											}
+										</small>
+									}
+								</div>
+								<div class="lb-editor-buttons">
+									if data.Form.DraftID != "" {
+										<button
+											class="lb-text-button"
+											type="submit"
+											formaction={ "/mail/drafts/" + url.PathEscape(data.Form.DraftID) + "/delete" }
+											formnovalidate
+										>
+											Discard
+										</button>
+									}
+									<button class="lb-text-button" type="submit" formaction="/mail/drafts/save" formnovalidate>Save draft</button>
+									<button class="lb-primary" type="submit">Send message</button>
+								</div>
+							</footer>
+						</form>
+					</section>
+				}
+			</main>
+		</div>
+	}
+}
+
+// inlineReplyBox matches design/webmail-ux-mock.html's .reply-editor 1:1:
+// single slim From/to header, borderless paper textarea, and quiet SMTP hint + Close / Send reply footer.
+templ inlineReplyBox(form composeFormState, sendOpts []sender.SendableOption, returnURL string) {
+	<form class="lb-reply-editor" id="replyBox" method="post" action="/mail/send" aria-label="Reply">
+		<input type="hidden" name="draft_id" value={ form.DraftID }/>
+		<input type="hidden" name="account_id" value={ form.AccountID }/>
+		<input type="hidden" name="to" value={ form.ToRaw }/>
+		<input type="hidden" name="cc" value={ form.CcRaw }/>
+		<input type="hidden" name="bcc" value={ form.BccRaw }/>
+		<input type="hidden" name="subject" value={ form.Subject }/>
+		<input type="hidden" name="reply_to_msg_id" value={ form.ReplyToMsgID }/>
+		<input type="hidden" name="in_reply_to" value={ form.InReplyTo }/>
+		<input type="hidden" name="references_hdr" value={ form.ReferencesHdr }/>
+		<input type="hidden" name="return_url" value={ returnURL }/>
+
+		<div class="lb-reply-editor-head">
+			<label for="replyFrom">From</label>
+			<select class="lb-identity-select" id="replyFrom" name="from_address">
+				for _, opt := range replySelectOptions(sendOpts, form.FromAddress) {
+					<option value={ opt.Address } selected?={ strings.EqualFold(opt.Address, form.FromAddress) }>{ opt.Label }</option>
+				}
+			</select>
+			<span>to { form.ReplySenderName }</span>
+		</div>
+
+		<textarea
+			id="replyText"
+			name="body_text"
+			aria-label={ "Reply to " + form.ReplySenderName }
+			placeholder="Write your reply…"
+		>{ form.BodyText }</textarea>
+
+		<div class="lb-reply-editor-footer">
+			<small>
+				if form.IdentityMatched {
+					Matched receiving address
+					if form.MailboxEmail != "" {
+						· via { form.MailboxEmail } SMTP
+					}
+				} else if form.IdentityNotice != "" {
+					{ form.IdentityNotice }
+				} else if form.MailboxEmail != "" {
+					Receive-only alias · using { form.MailboxEmail } SMTP
+				}
+			</small>
+			<div class="lb-editor-buttons">
+				<button class="lb-text-button" type="submit" formaction="/mail/drafts/save" formnovalidate>Save draft</button>
+				<a class="lb-text-button" href={ templ.SafeURL(stripQueryParam(returnURL, "reply")) }>Close</a>
+				<button class="lb-primary" type="submit">Send reply</button>
+			</div>
+		</div>
+	</form>
+}
+
+templ outboundBar(ops []storage.OutboundOp, returnURL string) {
+	if len(ops) > 0 {
+		<div class="lb-outbound-stack" aria-live="polite">
+			for _, op := range ops {
+				if op.Status == "queued" {
+					<div class="lb-outbound-item lb-outbound-queued">
+						<span>
+							Sending <strong>{ displaySubject(op.Subject) }</strong> from { op.FromAddress } to { op.ToDisplay }…
+						</span>
+						<form method="post" action={ templ.SafeURL("/mail/outbound/" + url.PathEscape(op.ID) + "/cancel") }>
+							<button class="lb-text-button" type="submit">Undo</button>
+						</form>
+					</div>
+				} else if op.Status == "sending" {
+					<div class="lb-outbound-item lb-outbound-queued">
+						<span>Delivering <strong>{ displaySubject(op.Subject) }</strong> via SMTP…</span>
+					</div>
+				} else if op.Status == "failed" {
+					<div class="lb-outbound-item lb-outbound-failed" role="alert">
+						<div>
+							<strong>Could not send { displaySubject(op.Subject) }</strong> from { op.FromAddress }:
+							<span>{ op.LastError }</span>
+						</div>
+						<div class="lb-outbound-actions">
+							if op.DraftID != "" {
+								<a class="lb-text-button" href={ templ.SafeURL("/compose?draft=" + url.QueryEscape(op.DraftID)) }>Open draft</a>
+							}
+							<form method="post" action={ templ.SafeURL("/mail/outbound/" + url.PathEscape(op.ID) + "/dismiss") }>
+								<input type="hidden" name="return_url" value={ returnURL }/>
+								<button class="lb-text-button" type="submit">Dismiss</button>
+							</form>
+						</div>
+					</div>
+				}
+			}
+		</div>
+	}
+}
+
+func hasWildcardSendOption(opts []sender.SendableOption) bool {
+	for _, o := range opts {
+		if o.IsWildcard {
+			return true
+		}
+	}
+	return false
+}

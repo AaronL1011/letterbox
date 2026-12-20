@@ -1,0 +1,36 @@
+/*
+ * Letterbox theme tokens: warm-neutral paper surfaces and a single restrained
+ * letterbox-red accent (#9e402b), aligned 1:1 with design/webmail-ux-mock.html.
+ */
+:root {
+  color-scheme: light;
+  --hue: 100;
+  --hue-accent: 26;
+
+  --surface-0: #f7f8f3;
+  --surface-1: #fffefa;
+  --surface-2: #efefe9;
+  --surface-3: #eef0e9;
+  --border: #e7e8e1;
+  --border-strong: #cfd3c5;
+  --text-1: #292b28;
+  --text-2: #555b52;
+  --text-3: #72756e;
+
+  --accent: #9e402b;
+  --accent-hover: #833220;
+  --accent-subtle: #f6eae4;
+  --accent-contrast: #ffffff;
+
+  --lb-paper: #fffefa;
+  --lb-sidebar: #efefe9;
+  --lb-wash: #f7f8f3;
+  --lb-soft: #f7f8f3;
+  --lb-selected: #eef0e9;
+  --lb-line: #e7e8e1;
+  --lb-ink: #292b28;
+  --lb-quiet: #555b52;
+  --lb-muted: #72756e;
+  --lb-accent: #9e402b;
+  --lb-font: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}

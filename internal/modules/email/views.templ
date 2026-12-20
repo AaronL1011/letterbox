@@ -1,0 +1,74 @@
+package email
+
+import (
+	"strings"
+
+	"github.com/aaronl1011/letterbox/internal/ui"
+)
+
+templ mailboxPage(msgs []Captured) {
+	@ui.Shell("Dev mailbox") {
+		<section class="stack" data-gap="m">
+			<p class="eyebrow">Development</p>
+			<h1>Mailbox</h1>
+			<p class="lede">Mail this server would have sent. It lives in memory on this node only.</p>
+			if len(msgs) == 0 {
+				<p class="muted">Nothing yet.</p>
+			}
+			for _, m := range msgs {
+				<article class="card stack mail" data-gap="xs">
+					<header class="cluster" data-justify="between">
+						<strong>{ m.Subj }</strong>
+						<time class="muted" datetime={ m.At.Format("2006-01-02T15:04:05Z") }>{ m.At.Format("15:04:05") }</time>
+					</header>
+					<p class="muted">To { m.To }</p>
+					<pre class="mail-text">
+						for _, part := range linkify(m.Text) {
+							if part.link {
+								<a href={ templ.SafeURL(part.s) }>{ part.s }</a>
+							} else {
+								{ part.s }
+							}
+						}
+					</pre>
+					if m.HTML != "" {
+						<details>
+							<summary>HTML version</summary>
+							<iframe class="mail-html" title={ m.Subj } sandbox="allow-popups allow-top-navigation-by-user-activation" src={ DevPath + "/" + m.ID + "/html" }></iframe>
+						</details>
+					}
+				</article>
+			}
+		</section>
+	}
+}
+
+type textPart struct {
+	s    string
+	link bool
+}
+
+// linkify splits text into plain runs and http(s) links.
+func linkify(s string) []textPart {
+	var out []textPart
+	for s != "" {
+		i := strings.Index(s, "http://")
+		if j := strings.Index(s, "https://"); j >= 0 && (i < 0 || j < i) {
+			i = j
+		}
+		if i < 0 {
+			out = append(out, textPart{s: s})
+			break
+		}
+		if i > 0 {
+			out = append(out, textPart{s: s[:i]})
+		}
+		end := strings.IndexAny(s[i:], " \n\t<>\"")
+		if end < 0 {
+			end = len(s) - i
+		}
+		out = append(out, textPart{s: s[i : i+end], link: true})
+		s = s[i+end:]
+	}
+	return out
+}

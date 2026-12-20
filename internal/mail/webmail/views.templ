@@ -1,0 +1,571 @@
+package webmail
+
+import (
+	"fmt"
+	"net/url"
+	"strings"
+
+	"github.com/aaronl1011/letterbox/internal/ui"
+)
+
+templ mailShell(data pageData) {
+	@ui.Page(data.ViewTitle) {
+		<div class="lb-app" data-mail-stream={ fmt.Sprintf("/mail/stream?since=%d", data.Revision) }>
+			<button class="lb-sidebar-scrim" id="sidebarScrim" type="button" aria-label="Close navigation"></button>
+			<aside class="lb-sidebar" id="sidebar" aria-label="Mail navigation">
+				<a class="lb-brand" href="/">
+					<span class="lb-brand-mark" aria-hidden="true">
+						@letterboxMark()
+					</span>
+					<span>letterbox</span>
+				</a>
+				if data.AccountCount == 0 {
+					<a class="lb-write-button" href="/setup">
+						@navIcon("pencil")
+						<span>Connect a mailbox</span>
+					</a>
+				} else {
+					<a class="lb-write-button" href="/compose">
+						@navIcon("pencil")
+						<span>Write a message</span>
+					</a>
+				}
+				<nav class="lb-nav" aria-label="Folders">
+					for _, v := range navViews {
+						<a
+							class="lb-nav-link"
+							href={ templ.SafeURL(mailURL(v.Key, data.Area, "", "")) }
+							aria-current={ boolPageAttr(data.View == v.Key && data.Query == "") }
+						>
+							@navIcon(v.Key)
+							<span>{ v.Title }</span>
+							if n := data.ViewCounts[v.Key]; n > 0 {
+								<span class="lb-nav-count">{ fmt.Sprintf("%d", n) }</span>
+							}
+						</a>
+					}
+				</nav>
+				<div class="lb-side-label">Show mail for</div>
+				<nav class="lb-nav" aria-label="Areas">
+					<a
+						class="lb-nav-link lb-area-link"
+						href={ templ.SafeURL(mailURL(data.View, "all", data.Query, "")) }
+						aria-current={ boolTrueAttr(data.Area == "all") }
+					>
+						<span class="lb-area-mark" aria-hidden="true"></span>
+						<span>Everything</span>
+					</a>
+					for _, a := range data.Areas {
+						<a
+							class="lb-nav-link lb-area-link"
+							href={ templ.SafeURL(mailURL(data.View, a.ID, data.Query, "")) }
+							aria-current={ boolTrueAttr(data.Area == a.ID) }
+						>
+							<span class="lb-area-mark" aria-hidden="true"></span>
+							<span>{ a.Name }</span>
+						</a>
+					}
+				</nav>
+				<div class="lb-sidebar-footer">
+					<button type="button" class="lb-nav-link" id="addressesButton">
+						@navIcon("addresses")
+						<span>Your addresses</span>
+					</button>
+					<a class="lb-sidebar-link" href="/account">Account</a>
+				</div>
+			</aside>
+			<div class="lb-main">
+				<header class="lb-header">
+					<button
+						type="button"
+						class="lb-mobile-only lb-mobile-brand-toggle"
+						id="mobileMenu"
+						aria-label="Open navigation"
+						aria-controls="sidebar"
+						aria-expanded="false"
+					>
+						@letterboxMark()
+					</button>
+					<div class="lb-header-title">
+						<div class="lb-title-row">
+							<h1 id="pageTitle">{ data.ViewTitle }</h1>
+							<span class="lb-scope-label" id="scopeLabel">{ data.AreaTitle }</span>
+						</div>
+					</div>
+					<div class="lb-header-actions">
+						<form class="lb-search-box" method="get" action="/">
+							if data.View != "inbox" {
+								<input type="hidden" name="view" value={ data.View }/>
+							}
+							if data.Area != "all" {
+								<input type="hidden" name="area" value={ data.Area }/>
+							}
+							@navIcon("search")
+							<label class="lb-sr-only" for="search">Search mail</label>
+							<input id="search" name="q" type="search" value={ data.Query } placeholder="Find a message" autocomplete="off"/>
+							<span class="lb-key-hint" aria-hidden="true">/</span>
+						</form>
+						<button type="button" class="lb-square-button lb-help-button" id="helpButton" aria-label="Keyboard shortcuts">
+							@navIcon("help")
+						</button>
+					</div>
+				</header>
+				<div
+					id="outboundBarSlot"
+					hx-get="/mail/outbound/bar"
+					hx-trigger="letterbox:refresh"
+					hx-swap="innerHTML"
+				>
+					@outboundBar(data.OutboundOps, mailURL(data.View, data.Area, data.Query, ""))
+				</div>
+				if data.ErrorMsg != "" {
+					<div class="lb-flash lb-flash-err" role="alert">{ data.ErrorMsg }</div>
+				}
+				<main class={ "lb-workspace", templ.KV("mobile-reading", data.MobileReading) } id="workspace">
+					<section class="lb-list-pane" aria-label="Messages">
+						<div class="lb-list-heading">
+							<strong>
+								if data.Query != "" {
+									Search results
+								} else if data.View == "inbox" {
+									Recent mail
+								} else {
+									{ data.ViewTitle }
+								}
+							</strong>
+							<span>
+								if data.View == "drafts" && data.Query == "" {
+									{ fmt.Sprintf("%d drafts", len(data.Drafts)) }
+								} else if len(data.Messages) == 1 {
+									1 message
+								} else {
+									{ fmt.Sprintf("%d messages", len(data.Messages)) }
+								}
+							</span>
+						</div>
+						<div
+							class="lb-list-scroll"
+							id="messageList"
+							hx-get={ fmt.Sprintf("/mail/list?view=%s&area=%s&q=%s", url.QueryEscape(data.View), url.QueryEscape(data.Area), url.QueryEscape(data.Query)) }
+							hx-trigger="letterbox:refresh"
+							hx-swap="innerHTML"
+						>
+							@messageList(data)
+						</div>
+					</section>
+					<section class="lb-reader" id="reader" aria-label="Message">
+						@messageReader(data)
+					</section>
+				</main>
+			</div>
+			@mailDialogs(data)
+		</div>
+	}
+}
+
+templ messageList(data pageData) {
+	if data.View == "drafts" && data.Query == "" {
+		if len(data.Drafts) == 0 {
+			<div class="lb-empty-small">
+				No saved drafts. <a class="lb-inline-link" href="/compose">Write a message</a>.
+			</div>
+		} else {
+			for _, d := range data.Drafts {
+				<a
+					class="lb-mail-row"
+					href={ templ.SafeURL("/compose?draft=" + url.QueryEscape(d.ID)) }
+				>
+					<span class="lb-row-top">
+						<span class="lb-row-sender">
+							if to := joinAddrJSON(d.ToJSON); to != "" {
+								To: { to }
+							} else {
+								(No recipient)
+							}
+						</span>
+						<span class="lb-row-time">{ formatListTime(d.UpdatedAt) }</span>
+					</span>
+					<span class="lb-row-subject">{ displaySubject(d.Subject) }</span>
+					<span class="lb-row-preview">{ strings.TrimSpace(d.BodyText) }</span>
+					<span class="lb-row-address">
+						<span>From { d.FromAddress }</span>
+						<em>Draft</em>
+					</span>
+				</a>
+			}
+		}
+	} else {
+		if data.View == "inbox" && data.Query == "" && len(data.Screening) > 0 {
+			<div class="lb-request-note">
+				<span>
+					if len(data.Screening) == 1 {
+						1 new sender
+					} else {
+						{ fmt.Sprintf("%d new senders", len(data.Screening)) }
+					}
+				</span>
+				<button type="button" id="reviewSenders" data-open-dialog="requestDialog">Take a look →</button>
+			</div>
+		}
+		if len(data.Messages) == 0 {
+			<div class="lb-empty-small">
+				if data.Query != "" {
+					No matches. Try a sender name, subject, or address.
+				} else if data.AccountCount == 0 {
+					No mailboxes connected yet. <a class="lb-inline-link" href="/setup">Connect a mailbox</a>.
+				} else {
+					Nothing here right now.
+				}
+			</div>
+		} else {
+			for _, m := range data.Messages {
+				<a
+					class="lb-mail-row"
+					data-message={ m.LocalMsgID }
+					href={ templ.SafeURL(mailURL(data.View, data.Area, data.Query, m.LocalMsgID)) }
+					aria-current={ boolTrueAttr(data.Selected != nil && data.Selected.LocalMsgID == m.LocalMsgID) }
+				>
+					<span class="lb-row-top">
+						<span class={ "lb-row-sender", templ.KV("lb-row-unread", m.Unread) }>{ displaySender(m) }</span>
+						<span class="lb-row-time">{ formatListTime(m.ReceivedAt) }</span>
+					</span>
+					<span class={ "lb-row-subject", templ.KV("lb-row-subject-unread", m.Unread) }>{ displaySubject(m.Subject) }</span>
+					<span class="lb-row-preview">{ m.Preview }</span>
+					<span class="lb-row-address">
+						<span>{ m.DeliveredTo }</span>
+						if m.View == "later" && m.DeferLabel != "" {
+							<em>{ m.DeferLabel }</em>
+						} else if data.Area == "all" && data.AreaNames[m.AreaID] != "" {
+							<em>{ data.AreaNames[m.AreaID] }</em>
+						}
+					</span>
+				</a>
+			}
+			<p class="lb-list-end">You’re all caught up.</p>
+		}
+	}
+}
+
+templ messageReader(data pageData) {
+	if data.Selected == nil {
+		<div class="lb-empty">
+			<div>
+				<h2>A little breathing room.</h2>
+				if data.AccountCount == 0 {
+					<p>Connect your first IMAP mailbox in <a class="lb-inline-link" href="/setup">Mailboxes &amp; addresses</a> to start reading.</p>
+				} else {
+					<p>Nothing waiting here. Choose another folder or area.</p>
+				}
+			</div>
+		</div>
+	} else {
+		{{
+			addrMeta := buildAddressMetaForMessage(*data.Selected, data.Rules, data.AccountByID)
+		}}
+		<div class="lb-reader-tools">
+			<div class="lb-tools-left">
+				<a
+					class="lb-square-button lb-mobile-only"
+					href={ templ.SafeURL(mailURL(data.View, data.Area, data.Query, "")) }
+					aria-label="Back to messages"
+				>
+					@navIcon("back")
+				</a>
+				if data.Selected.View == "archive" {
+					<form method="post" action={ templ.SafeURL("/mail/messages/" + url.PathEscape(data.Selected.LocalMsgID) + "/unarchive") } data-shortcut-archive="1">
+						<input type="hidden" name="return_url" value={ mailURL(data.View, data.Area, data.Query, data.Selected.LocalMsgID) }/>
+						<button class="lb-text-button" type="submit">
+							@navIcon("archive")
+							<span>Move to inbox</span>
+						</button>
+					</form>
+				} else if !data.Selected.IsSent {
+					<form method="post" action={ templ.SafeURL("/mail/messages/" + url.PathEscape(data.Selected.LocalMsgID) + "/archive") } data-shortcut-archive="1">
+						<input type="hidden" name="return_url" value={ mailURL(data.View, data.Area, data.Query, data.Selected.LocalMsgID) }/>
+						<button class="lb-text-button" type="submit">
+							@navIcon("archive")
+							<span>Archive</span>
+						</button>
+					</form>
+				}
+				if data.Selected.View == "later" {
+					<form method="post" action={ templ.SafeURL("/mail/messages/" + url.PathEscape(data.Selected.LocalMsgID) + "/unlater") }>
+						<input type="hidden" name="return_view" value={ data.View }/>
+						<input type="hidden" name="return_area" value={ data.Area }/>
+						<button class="lb-text-button" type="submit">
+							@navIcon("later")
+							<span>Move to inbox</span>
+						</button>
+					</form>
+				} else if !data.Selected.IsSent {
+					<button class="lb-text-button" type="button" id="laterButton" data-open-dialog="laterDialog">
+						@navIcon("later")
+						<span>Later</span>
+					</button>
+				}
+				if data.Selected.View != "reading" && !data.Selected.IsSent {
+					<form method="post" action={ templ.SafeURL("/mail/messages/" + url.PathEscape(data.Selected.LocalMsgID) + "/reading") }>
+						<input type="hidden" name="return_url" value={ mailURL(data.View, data.Area, data.Query, data.Selected.LocalMsgID) }/>
+						<button class="lb-text-button" type="submit">
+							@navIcon("reading")
+							<span>Keep for reading</span>
+						</button>
+					</form>
+				}
+				if data.Selected.Unread {
+					<form method="post" action={ templ.SafeURL("/mail/messages/" + url.PathEscape(data.Selected.LocalMsgID) + "/read") }>
+						<input type="hidden" name="return_url" value={ mailURL(data.View, data.Area, data.Query, data.Selected.LocalMsgID) }/>
+						<button class="lb-text-button" type="submit">Mark read</button>
+					</form>
+				} else {
+					<form method="post" action={ templ.SafeURL("/mail/messages/" + url.PathEscape(data.Selected.LocalMsgID) + "/unread") }>
+						<input type="hidden" name="return_url" value={ mailURL(data.View, data.Area, data.Query, data.Selected.LocalMsgID) }/>
+						<button class="lb-text-button" type="submit">Mark unread</button>
+					</form>
+				}
+			</div>
+			if len(data.Messages) > 0 {
+				<span class="lb-reader-position">{ fmt.Sprintf("%d of %d", data.SelectedIndex+1, len(data.Messages)) }</span>
+			}
+		</div>
+		<div class="lb-reader-scroll">
+			<article class="lb-letter">
+				if data.Selected.View == "reading" {
+					<div class="lb-reading-label">Your reading pile</div>
+					<h2 class="lb-letter-subject">{ displaySubject(data.Selected.Subject) }</h2>
+					<div class="lb-reading-byline">
+						{ displaySender(*data.Selected) } · { formatFullTime(data.Selected.ReceivedAt) }
+						<div class="lb-reading-to">
+							To
+							<button
+								type="button"
+								class="lb-address-button"
+								data-open-address="1"
+								data-addr-id={ addrMeta.RuleID }
+								data-addr-account={ addrMeta.AccountID }
+								data-addr-name={ addrMeta.Name }
+								data-addr-email={ addrMeta.Email }
+								data-addr-kind={ addrMeta.MatchKind }
+								data-addr-area={ addrMeta.AreaID }
+								data-addr-dest={ addrMeta.Dest }
+								data-addr-send={ boolAttr(addrMeta.CanSend) }
+								data-addr-screen={ boolAttr(addrMeta.Screen) }
+								data-addr-suppress={ boolAttr(addrMeta.Suppress) }
+								data-addr-override={ boolAttr(addrMeta.IsOverride) }
+								data-addr-caption={ addrMeta.Caption }
+								data-addr-hint={ addrMeta.Hint }
+							>{ data.Selected.DeliveredTo }</button>
+						</div>
+					</div>
+				} else {
+					<h2 class="lb-letter-subject">{ displaySubject(data.Selected.Subject) }</h2>
+					<div class="lb-message-head">
+						<div>
+							<strong>{ displaySender(*data.Selected) }</strong>
+							if data.Selected.IsSent && data.Selected.ToHeader != "" {
+								<span class="lb-sender-sub">To { data.Selected.ToHeader }</span>
+							} else if data.Selected.SenderEmail != "" {
+								<span class="lb-sender-sub">{ data.Selected.SenderEmail }</span>
+							}
+							<div class="lb-delivery-line">
+								if data.Selected.IsSent {
+									<span>From</span>
+								} else {
+									<span>To</span>
+								}
+								<button
+									type="button"
+									class="lb-address-button"
+									data-open-address="1"
+									data-addr-id={ addrMeta.RuleID }
+									data-addr-account={ addrMeta.AccountID }
+									data-addr-name={ addrMeta.Name }
+									data-addr-email={ addrMeta.Email }
+									data-addr-kind={ addrMeta.MatchKind }
+									data-addr-area={ addrMeta.AreaID }
+									data-addr-dest={ addrMeta.Dest }
+									data-addr-send={ boolAttr(addrMeta.CanSend) }
+									data-addr-screen={ boolAttr(addrMeta.Screen) }
+									data-addr-suppress={ boolAttr(addrMeta.Suppress) }
+									data-addr-override={ boolAttr(addrMeta.IsOverride) }
+									data-addr-caption={ addrMeta.Caption }
+									data-addr-hint={ addrMeta.Hint }
+								>{ data.Selected.DeliveredTo }</button>
+								if strings.HasPrefix(data.Selected.MatchedRulePattern, "*@") {
+									<span>· via { data.Selected.MatchedRulePattern }</span>
+								} else if data.AreaNames[data.Selected.AreaID] != "" {
+									<span>· { data.AreaNames[data.Selected.AreaID] }</span>
+								}
+							</div>
+						</div>
+						<time class="lb-message-date">{ formatFullTime(data.Selected.ReceivedAt) }</time>
+					</div>
+				}
+
+				<iframe
+					class="lb-body-frame"
+					title="Message body"
+					height={ fmt.Sprintf("%d", estimateBodyHeight(data.Selected.BodyText, data.Selected.View == "reading")) }
+					sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+					src={ "/mail/messages/" + url.PathEscape(data.Selected.LocalMsgID) + "/body" }
+				></iframe>
+
+				if len(data.Attachments) > 0 {
+					<div class="lb-attachments" aria-label="Attachments">
+						for _, att := range data.Attachments {
+							<a
+								class="lb-attachment"
+								href={ templ.SafeURL(fmt.Sprintf("/mail/messages/%s/attachments/%s", url.PathEscape(data.Selected.LocalMsgID), url.PathEscape(att.ID))) }
+							>
+								@navIcon("file")
+								<span>
+									<strong>{ att.Filename }</strong>
+									<small>{ formatBytes(att.SizeBytes) } · Download attachment</small>
+								</span>
+							</a>
+						}
+					</div>
+				}
+
+				if data.Selected.View == "later" {
+					<div class="lb-inline-info">
+						if data.Selected.DeferLabel != "" {
+							Set aside for { strings.ToLower(data.Selected.DeferLabel) }. You can move it back whenever you’re ready.
+						} else {
+							Set aside for later. You can move it back whenever you’re ready.
+						}
+					</div>
+				}
+
+				if !data.Selected.IsSent && data.Reply != nil {
+					if data.ShowReply {
+						@inlineReplyBox(*data.Reply, data.SendOptions, replyURL(data.View, data.Area, data.Query, data.Selected.LocalMsgID))
+					} else {
+						<div class="lb-reply-start">
+							<a
+								class="lb-primary"
+								id="replyButton"
+								href={ templ.SafeURL(replyURL(data.View, data.Area, data.Query, data.Selected.LocalMsgID) + "#replyBox") }
+							>
+								@navIcon("reply")
+								<span>Reply</span>
+							</a>
+							<div class="lb-reply-context">
+								if data.Reply.IdentityMatched {
+									You’ll reply from<strong>{ data.Reply.FromAddress }</strong>
+								} else {
+									Receive-only alias · replies use<strong>{ data.Reply.FromAddress }</strong>
+								}
+							</div>
+						</div>
+					}
+				}
+
+				<div class="lb-privacy-note">
+					@navIcon("lock")
+					if data.Selected.BlockedRemoteImages > 0 && !data.SelectedAllowImages {
+						<span>Outside images are kept off ({ fmt.Sprintf("%d", data.Selected.BlockedRemoteImages) } blocked).</span>
+						<form method="post" action={ templ.SafeURL("/mail/messages/" + url.PathEscape(data.Selected.LocalMsgID) + "/remote-images") } class="lb-privacy-form">
+							<input type="hidden" name="allow" value="1"/>
+							<input type="hidden" name="return_view" value={ data.View }/>
+							<input type="hidden" name="return_area" value={ data.Area }/>
+							<button type="submit" class="lb-privacy-btn">Show images</button>
+						</form>
+					} else if data.Selected.BlockedRemoteImages > 0 && data.SelectedAllowImages {
+						<span>Outside images shown for this message.</span>
+						<form method="post" action={ templ.SafeURL("/mail/messages/" + url.PathEscape(data.Selected.LocalMsgID) + "/remote-images") } class="lb-privacy-form">
+							<input type="hidden" name="allow" value="0"/>
+							<input type="hidden" name="return_view" value={ data.View }/>
+							<input type="hidden" name="return_area" value={ data.Area }/>
+							<button type="submit" class="lb-privacy-btn">Keep off</button>
+						</form>
+					} else {
+						<span>Outside images are kept off.</span>
+					}
+				</div>
+			</article>
+		</div>
+	}
+}
+
+templ navIcon(name string) {
+	<svg class="lb-icon" viewBox="0 0 24 24" aria-hidden="true">
+		switch name {
+			case "inbox":
+				<path d="m4 4-2 10v6h20v-6L20 4H4Z M2 14h6l2 3h4l2-3h6"></path>
+			case "later":
+				<circle cx="12" cy="12" r="9"></circle>
+				<path d="M12 7v5l3 2"></path>
+			case "reading":
+				<path d="M3 4h7l2 2 2-2h7v15h-7l-2 2-2-2H3V4ZM12 6v15"></path>
+			case "receipts":
+				<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3ZM9 7h6M9 11h6M9 15h3"></path>
+			case "drafts":
+				<path d="M6 3h8l4 4v14H6zM14 3v5h4M9 13h6M9 17h4"></path>
+			case "sent":
+				<path d="m21 3-7 18-4-8-8-4 19-6ZM21 3 10 13"></path>
+			case "archive":
+				<path d="M3 3h18v5H3zM5 8v13h14V8M10 12h4"></path>
+			case "reply":
+				<path d="m9 4-6 6 6 6M3 10h11a7 7 0 0 1 7 7v3"></path>
+			case "back":
+				<path d="m14 5-7 7 7 7"></path>
+			case "lock":
+				<rect x="5" y="10" width="14" height="11" rx="2"></rect>
+				<path d="M8 10V6a4 4 0 0 1 8 0v4"></path>
+			case "file":
+				<path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h4"></path>
+			case "pencil":
+				<path d="m16 3 5 5M4 20l4-1L20 7a2.2 2.2 0 0 0-3-3L5 16l-1 4Z"></path>
+			case "addresses":
+				<path d="M4 6h16v13H4zM4 6l8 6 8-6M8 3h8"></path>
+			case "search":
+				<circle cx="10.5" cy="10.5" r="6.5"></circle>
+				<path d="m16 16 4 4"></path>
+			case "help":
+				<circle cx="12" cy="12" r="9"></circle>
+				<path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4M12 16h.01"></path>
+		}
+	</svg>
+}
+
+// letterboxMark renders the red pixel mailbox (40x36, box only, in sync with design/letterbox-mark.svg).
+templ letterboxMark() {
+	<svg xmlns="http://www.w3.org/2000/svg" class="letterbox-mark" width="40" height="36" viewBox="0 0 36 32" aria-hidden="true">
+		<g class="mailbox-body">
+			<path fill="#ac392b" d="M12 2h17v2h3v4h2v15H7V8h2V4h3z"></path>
+			<path fill="#df6248" d="M12 2h17v2h3v3H20V4h-8z"></path>
+			<path fill="#c94b35" d="M20 7h12v1h2v13H22V8h-2z"></path>
+			<path fill="#973126" d="M7 21h27v2H7z"></path>
+			<path fill="#933026" d="M27 6h2v13h-2z"></path>
+			<path fill="#ee7658" d="M27 4h6v4h-6z"></path>
+			<path fill="#e9a28a" d="M27 4h6v1h-6z"></path>
+			<path fill="#752c25" d="M8 21V8h2V5h3V3h4v2h3v3h1v13z"></path>
+			<path fill="#512923" d="M10 20V9h2V6h5v3h2v11z"></path>
+			<path fill="#f5e6cd" d="M10 17h9v3h-9z"></path>
+			<path fill="#d2b999" d="M10 17h2v1h2v1h2v-1h3v-1h-9z"></path>
+			<g class="mailbox-door">
+				<path fill="#b43c2d" d="M7 22V8h2V4h3V2h5v2h3v4h2v14z"></path>
+				<path fill="#d9563d" d="M9 20V8h2V5h3V4h2v2h2v3h2v11z"></path>
+				<path fill="#ed8a68" d="M11 5h6v1h-6zM9 8h1v10H9z"></path>
+				<path fill="#7e2e25" d="M12 8h5v2h-5z"></path>
+				<path fill="#a53a2a" d="M7 20h15v2H7z"></path>
+			</g>
+			<path fill="#f08a68" d="M8 21h13v1H8z"></path>
+		</g>
+	</svg>
+}
+
+func boolPageAttr(b bool) string {
+	if b {
+		return "page"
+	}
+	return ""
+}
+
+func boolTrueAttr(b bool) string {
+	if b {
+		return "true"
+	}
+	return ""
+}

@@ -1,0 +1,67 @@
+package ui
+
+import "github.com/aaronl1011/letterbox/internal/platform/i18n"
+
+// htmxConfig keeps htmx CSP-clean: no injected <style>, no eval-based features.
+// View Transitions are opt-in per swap (hx-swap="… transition:true"), not global.
+// Streamed updates arrive while the user is interacting, and a running view
+// transition sends clicks to the transition overlay, so background changes must
+// never start one. Page navigations still cross-fade via CSS @view-transition.
+const htmxConfig = `{"includeIndicatorCSS":false,"transitions":false,"prefix":""}`
+
+// Page is the document shell every full page renders inside.
+templ Page(title string) {
+	<!DOCTYPE html>
+	<html lang={ i18n.From(ctx).String() } dir={ i18n.From(ctx).Dir() }>
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+			<meta name="color-scheme" content="light dark"/>
+			<meta name="theme-color" content={ BrandFrom(ctx).Colors.Light } media="(prefers-color-scheme: light)"/>
+			<meta name="theme-color" content={ BrandFrom(ctx).Colors.Dark } media="(prefers-color-scheme: dark)"/>
+			<meta name="htmx-config" content={ htmxConfig }/>
+			<title>{ pageTitle(ctx, title) }</title>
+			<link rel="icon" href={ Asset(ctx, "root/icon.svg") } type="image/svg+xml"/>
+			<link rel="manifest" href={ ManifestPath }/>
+			if HasAsset(ctx, "root/apple-touch-icon.png") {
+				<link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
+			}
+			<link rel="stylesheet" href={ Asset(ctx, "app.css") }/>
+			@clientMessages()
+			<script src={ Asset(ctx, "reveal.js") }></script>
+			<script src={ Asset(ctx, "vendor.js") } defer></script>
+			<script type="module" src={ Asset(ctx, "app.js") }></script>
+			for _, u := range Preloads(ctx, "app.js") {
+				<link rel="modulepreload" href={ u }/>
+			}
+			if IsDev(ctx) && HasAsset(ctx, "dev.js") {
+				<script type="module" src={ Asset(ctx, "dev.js") }></script>
+			}
+			if !IsDev(ctx) {
+				// Offline support (web/sw): off in development, where it would serve stale pages.
+				<meta name="service-worker" content="/sw.js"/>
+			}
+		</head>
+		<body { bodyAttrs(ctx)... }>
+			{ children... }
+			@Toasts()
+			<div id="dialogs"></div>
+		</body>
+	</html>
+}
+
+// OfflinePage is what the service worker shows for a page this device hasn't
+// saved. It belongs to no one (no data-scope), since it's cached for every visitor.
+templ OfflinePage() {
+	@Page(t(ctx, msg.Offline())) {
+		<main class="center stack prose" data-gap="m" id="main" data-offline-page>
+			<p class="eyebrow">@msg.Offline()</p>
+			<h1>@msg.OfflineHeading()</h1>
+			<p class="lede">@msg.OfflineLede()</p>
+			<p class="cluster">
+				<a class="btn primary" href="">@msg.TryAgain()</a>
+				<a class="btn" href="/">@msg.Home()</a>
+			</p>
+		</main>
+	}
+}

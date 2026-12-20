@@ -1,0 +1,2402 @@
+[
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": "  `a\\](javascript:x) _(](javascript:x)  ",
+  "out": "  \\`a\\](javascript:x) \\_(\\](javascript:x)  ",
+  "html": "  `a](javascript:x) _(](javascript:x)  ",
+  "plain": "  `a](javascript:x) _(](javascript:x)  "
+ },
+ {
+  "in": " https://y.org/a\nb]b(_a])https://y.org/ax_y\r\n",
+  "out": " https://y.org/a\nb\\]b(\\_a\\])https://y.org/ax_y\n",
+  "html": " \u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e\u003cbr\u003eb]b(_a])\u003ca href=\"https://y.org/ax_y\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/ax_y\u003c/a\u003e\u003cbr\u003e",
+  "plain": " https://y.org/a\nb]b(_a])https://y.org/ax_y\n"
+ },
+ {
+  "in": "1(\na1 ) ](https://x.org)*",
+  "out": "1(\na1 ) \\](https://x.org)\\*",
+  "html": "1(\u003cbr\u003ea1 ) ](\u003ca href=\"https://x.org)*\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)*\u003c/a\u003e",
+  "plain": "1(\na1 ) ](https://x.org)*"
+ },
+ {
+  "in": "](https://x.org)",
+  "out": "\\](https://x.org)",
+  "html": "](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)",
+  "plain": "](https://x.org)"
+ },
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": "1](javascript:x) é",
+  "out": "1\\](javascript:x) é",
+  "html": "1](javascript:x) é",
+  "plain": "1](javascript:x) é"
+ },
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": "x_y*([**é\r\n",
+  "out": "x_y\\*(\\[\\*\\*é\n",
+  "html": "x_y*([**é\u003cbr\u003e",
+  "plain": "x_y*([**é\n"
+ },
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": "\\é](https://x.org)https://y.org/a  `x_yéhttps://y.org/a  x_y])",
+  "out": "\\é\\](https://x.org)https://y.org/a  \\`x_yéhttps://y.org/a  x_y\\])",
+  "html": "\\é](\u003ca href=\"https://x.org)https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)https://y.org/a\u003c/a\u003e  `x_yé\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e  x_y])",
+  "plain": "\\é](https://x.org)https://y.org/a  `x_yéhttps://y.org/a  x_y])"
+ },
+ {
+  "in": "1]**[` ](javascript:x)1x_y**é[",
+  "out": "1\\]\\*\\*\\[\\` \\](javascript:x)1x_y\\*\\*é\\[",
+  "html": "1]**[` ](javascript:x)1x_y**é[",
+  "plain": "1]**[` ](javascript:x)1x_y**é["
+ },
+ {
+  "in": "[]\n1\r\n\r\n[](https://x.org)x_yhttps://y.org/a)",
+  "out": "\\[\\]\n1\n\n\\[\\](https://x.org)x_yhttps://y.org/a)",
+  "html": "[]\u003cbr\u003e1\u003cbr\u003e\u003cbr\u003e[](\u003ca href=\"https://x.org)x_yhttps://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)x_yhttps://y.org/a\u003c/a\u003e)",
+  "plain": "[]\n1\n\n[](https://x.org)x_yhttps://y.org/a)"
+ },
+ {
+  "in": "](https://x.org)**a` [ \\https://y.org/a*](javascript:x)\\",
+  "out": "\\](https://x.org)\\*\\*a\\` \\[ \\https://y.org/a\\*\\](javascript:x)\\\\",
+  "html": "](\u003ca href=\"https://x.org)**a`\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)**a`\u003c/a\u003e [ \\\u003ca href=\"https://y.org/a*](javascript:x)\\\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a*](javascript:x)\\\u003c/a\u003e",
+  "plain": "](https://x.org)**a` [ \\https://y.org/a*](javascript:x)\\"
+ },
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": "éé a",
+  "out": "éé a",
+  "html": "éé a",
+  "plain": "éé a"
+ },
+ {
+  "in": "\r\n)\\)bx_yx_y ** (1\\ b",
+  "out": "\n)\\)bx_yx_y \\*\\* (1\\ b",
+  "html": "\u003cbr\u003e)\\)bx_yx_y ** (1\\ b",
+  "plain": "\n)\\)bx_yx_y ** (1\\ b"
+ },
+ {
+  "in": "[\nx_y1",
+  "out": "\\[\nx_y1",
+  "html": "[\u003cbr\u003ex_y1",
+  "plain": "[\nx_y1"
+ },
+ {
+  "in": " ) ](javascript:x)](javascript:x)https://y.org/a *)`https://y.org/a**",
+  "out": " ) \\](javascript:x)\\](javascript:x)https://y.org/a \\*)\\`https://y.org/a\\*\\*",
+  "html": " ) ](javascript:x)](javascript:x)\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e *)`\u003ca href=\"https://y.org/a**\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a**\u003c/a\u003e",
+  "plain": " ) ](javascript:x)](javascript:x)https://y.org/a *)`https://y.org/a**"
+ },
+ {
+  "in": "**x_y**[_[]\n ](javascript:x)",
+  "out": "**x_y**\\[\\_\\[\\]\n \\](javascript:x)",
+  "html": "\u003cstrong\u003ex_y\u003c/strong\u003e[_[]\u003cbr\u003e ](javascript:x)",
+  "plain": "x_y[_[]\n ](javascript:x)"
+ },
+ {
+  "in": " x_ya](javascript:x)*](https://x.org)1](https://x.org)]\nhttps://y.org/a* a",
+  "out": " x_ya\\](javascript:x)\\*\\](https://x.org)1\\](https://x.org)\\]\nhttps://y.org/a\\* a",
+  "html": " x_ya](javascript:x)*](\u003ca href=\"https://x.org)1](https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)1](https://x.org\u003c/a\u003e)]\u003cbr\u003e\u003ca href=\"https://y.org/a*\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a*\u003c/a\u003e a",
+  "plain": " x_ya](javascript:x)*](https://x.org)1](https://x.org)]\nhttps://y.org/a* a"
+ },
+ {
+  "in": " \n1",
+  "out": " \n1",
+  "html": " \u003cbr\u003e1",
+  "plain": " \n1"
+ },
+ {
+  "in": "](javascript:x)",
+  "out": "\\](javascript:x)",
+  "html": "](javascript:x)",
+  "plain": "](javascript:x)"
+ },
+ {
+  "in": "\\https://y.org/a_aé](https://x.org) ](https://x.org)`](javascript:x)*1**_",
+  "out": "\\https://y.org/a_aé\\](https://x.org) \\](https://x.org)\\`\\](javascript:x)\\*1\\*\\*\\_",
+  "html": "\\\u003ca href=\"https://y.org/a_aé](https://x.org)\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a_aé](https://x.org)\u003c/a\u003e ](\u003ca href=\"https://x.org)`](javascript:x)*1**_\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)`](javascript:x)*1**_\u003c/a\u003e",
+  "plain": "\\https://y.org/a_aé](https://x.org) ](https://x.org)`](javascript:x)*1**_"
+ },
+ {
+  "in": "b `\n \r\n)\r\n(\r\nb**https://y.org/a_",
+  "out": "b \\`\n \n)\n(\nb\\*\\*https://y.org/a\\_",
+  "html": "b `\u003cbr\u003e \u003cbr\u003e)\u003cbr\u003e(\u003cbr\u003eb**\u003ca href=\"https://y.org/a_\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a_\u003c/a\u003e",
+  "plain": "b `\n \n)\n(\nb**https://y.org/a_"
+ },
+ {
+  "in": "\n_](javascript:x)\nx_y`https://y.org/a[(",
+  "out": "\n\\_\\](javascript:x)\nx_y\\`https://y.org/a\\[(",
+  "html": "\u003cbr\u003e_](javascript:x)\u003cbr\u003ex_y`\u003ca href=\"https://y.org/a[(\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a[(\u003c/a\u003e",
+  "plain": "\n_](javascript:x)\nx_y`https://y.org/a[("
+ },
+ {
+  "in": " b b**`] \r\n",
+  "out": " b b\\*\\*\\`\\] \n",
+  "html": " b b**`] \u003cbr\u003e",
+  "plain": " b b**`] \n"
+ },
+ {
+  "in": "[https://y.org/a) **](https://x.org)b[]a\n ébhttps://y.org/a",
+  "out": "[https://y.org/a) \\*\\*](https://x.org)b\\[\\]a\n ébhttps://y.org/a",
+  "html": "\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\"\u003ehttps://y.org/a) **\u003c/a\u003eb[]a\u003cbr\u003e éb\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e",
+  "plain": "https://y.org/a) **b[]a\n ébhttps://y.org/a"
+ },
+ {
+  "in": " `",
+  "out": " \\`",
+  "html": " `",
+  "plain": " `"
+ },
+ {
+  "in": "(](javascript:x)é](javascript:x)x_y`)",
+  "out": "(\\](javascript:x)é\\](javascript:x)x_y\\`)",
+  "html": "(](javascript:x)é](javascript:x)x_y`)",
+  "plain": "(](javascript:x)é](javascript:x)x_y`)"
+ },
+ {
+  "in": "x_y(_b\\ \r\n ",
+  "out": "x_y(\\_b\\ \n ",
+  "html": "x_y(_b\\ \u003cbr\u003e ",
+  "plain": "x_y(_b\\ \n "
+ },
+ {
+  "in": "ax_y`](https://x.org)x_yhttps://y.org/a\n",
+  "out": "ax_y\\`\\](https://x.org)x_yhttps://y.org/a\n",
+  "html": "ax_y`](\u003ca href=\"https://x.org)x_yhttps://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)x_yhttps://y.org/a\u003c/a\u003e\u003cbr\u003e",
+  "plain": "ax_y`](https://x.org)x_yhttps://y.org/a\n"
+ },
+ {
+  "in": "\n`\\ ",
+  "out": "\n\\`\\ ",
+  "html": "\u003cbr\u003e`\\ ",
+  "plain": "\n`\\ "
+ },
+ {
+  "in": "b\\_]éhttps://y.org/a`(b)\r\na[https://y.org/a",
+  "out": "b\\_\\]éhttps://y.org/a\\`(b)\na\\[https://y.org/a",
+  "html": "b_]é\u003ca href=\"https://y.org/a`(b)\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a`(b)\u003c/a\u003e\u003cbr\u003ea[\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e",
+  "plain": "b_]éhttps://y.org/a`(b)\na[https://y.org/a"
+ },
+ {
+  "in": "**`",
+  "out": "\\*\\*\\`",
+  "html": "**`",
+  "plain": "**`"
+ },
+ {
+  "in": "é\r\nhttps://y.org/a x_yx_yhttps://y.org/a1](https://x.org)**(",
+  "out": "é\nhttps://y.org/a x_yx_yhttps://y.org/a1\\](https://x.org)\\*\\*(",
+  "html": "é\u003cbr\u003e\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e x_yx_y\u003ca href=\"https://y.org/a1](https://x.org)**(\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a1](https://x.org)**(\u003c/a\u003e",
+  "plain": "é\nhttps://y.org/a x_yx_yhttps://y.org/a1](https://x.org)**("
+ },
+ {
+  "in": "* \\`*é(1](javascript:x)",
+  "out": "\\* \\`\\*é(1\\](javascript:x)",
+  "html": "* `*é(1](javascript:x)",
+  "plain": "* `*é(1](javascript:x)"
+ },
+ {
+  "in": "é \r\n_](javascript:x)https://y.org/a\r\n1 1\n**é]x_y",
+  "out": "é \n\\_\\](javascript:x)https://y.org/a\n1 1\n\\*\\*é\\]x_y",
+  "html": "é \u003cbr\u003e_](javascript:x)\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e\u003cbr\u003e1 1\u003cbr\u003e**é]x_y",
+  "plain": "é \n_](javascript:x)https://y.org/a\n1 1\n**é]x_y"
+ },
+ {
+  "in": "x_y)a](javascript:x)",
+  "out": "x_y)a\\](javascript:x)",
+  "html": "x_y)a](javascript:x)",
+  "plain": "x_y)a](javascript:x)"
+ },
+ {
+  "in": "*](https://x.org)a_é](javascript:x)bx_ybhttps://y.org/a[éx_y",
+  "out": "\\*\\](https://x.org)a_é\\](javascript:x)bx_ybhttps://y.org/a\\[éx_y",
+  "html": "*](\u003ca href=\"https://x.org)a_é](javascript:x)bx_ybhttps://y.org/a[éx_y\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)a_é](javascript:x)bx_ybhttps://y.org/a[éx_y\u003c/a\u003e",
+  "plain": "*](https://x.org)a_é](javascript:x)bx_ybhttps://y.org/a[éx_y"
+ },
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": "   ",
+  "out": "   ",
+  "html": "   ",
+  "plain": "   "
+ },
+ {
+  "in": "(",
+  "out": "(",
+  "html": "(",
+  "plain": "("
+ },
+ {
+  "in": "b[https://y.org/a\\](https://x.org)\r\né\n ",
+  "out": "b\\[https://y.org/a\\](https://x.org)\né\n ",
+  "html": "b[\u003ca href=\"https://y.org/a](https://x.org)\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a](https://x.org)\u003c/a\u003e\u003cbr\u003eé\u003cbr\u003e ",
+  "plain": "b[https://y.org/a](https://x.org)\né\n "
+ },
+ {
+  "in": "(  https://y.org/a](javascript:x)é\\**_\\",
+  "out": "(  https://y.org/a\\](javascript:x)é\\*\\*\\_\\\\",
+  "html": "(  \u003ca href=\"https://y.org/a](javascript:x)é**_\\\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a](javascript:x)é**_\\\u003c/a\u003e",
+  "plain": "(  https://y.org/a](javascript:x)é**_\\"
+ },
+ {
+  "in": " ](https://x.org)",
+  "out": " \\](https://x.org)",
+  "html": " ](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)",
+  "plain": " ](https://x.org)"
+ },
+ {
+  "in": " *\\\r\n](javascript:x) (",
+  "out": " \\*\\\n\\](javascript:x) (",
+  "html": " *\\\u003cbr\u003e](javascript:x) (",
+  "plain": " *\\\n](javascript:x) ("
+ },
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": "a",
+  "out": "a",
+  "html": "a",
+  "plain": "a"
+ },
+ {
+  "in": "é\nb](https://x.org)a****",
+  "out": "é\nb\\](https://x.org)a\\*\\*\\*\\*",
+  "html": "é\u003cbr\u003eb](\u003ca href=\"https://x.org)a****\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)a****\u003c/a\u003e",
+  "plain": "é\nb](https://x.org)a****"
+ },
+ {
+  "in": "\r\n`",
+  "out": "\n\\`",
+  "html": "\u003cbr\u003e`",
+  "plain": "\n`"
+ },
+ {
+  "in": "\r\n**  x_y]\\ 1[1*x_yhttps://y.org/a\\",
+  "out": "\n\\*\\*  x_y\\]\\ 1\\[1\\*x_yhttps://y.org/a\\\\",
+  "html": "\u003cbr\u003e**  x_y]\\ 1[1*x_y\u003ca href=\"https://y.org/a\\\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\\\u003c/a\u003e",
+  "plain": "\n**  x_y]\\ 1[1*x_yhttps://y.org/a\\"
+ },
+ {
+  "in": "a[ax_y)\r\nb**\\*[]",
+  "out": "a\\[ax_y)\nb\\*\\*\\*\\[\\]",
+  "html": "a[ax_y)\u003cbr\u003eb***[]",
+  "plain": "a[ax_y)\nb***[]"
+ },
+ {
+  "in": "_**\\\n)",
+  "out": "\\_\\*\\*\\\n)",
+  "html": "_**\\\u003cbr\u003e)",
+  "plain": "_**\\\n)"
+ },
+ {
+  "in": "_]*",
+  "out": "\\_\\]\\*",
+  "html": "_]*",
+  "plain": "_]*"
+ },
+ {
+  "in": "b a)](javascript:x)ba(\\ \\\n)",
+  "out": "b a)\\](javascript:x)ba(\\ \\\n)",
+  "html": "b a)](javascript:x)ba(\\ \\\u003cbr\u003e)",
+  "plain": "b a)](javascript:x)ba(\\ \\\n)"
+ },
+ {
+  "in": "](https://x.org)\r\na)a\r\n\r\n`éé]\r\n  a",
+  "out": "\\](https://x.org)\na)a\n\n\\`éé\\]\n  a",
+  "html": "](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)\u003cbr\u003ea)a\u003cbr\u003e\u003cbr\u003e`éé]\u003cbr\u003e  a",
+  "plain": "](https://x.org)\na)a\n\n`éé]\n  a"
+ },
+ {
+  "in": " _(x_y1   \\é",
+  "out": " \\_(x_y1   \\é",
+  "html": " _(x_y1   \\é",
+  "plain": " _(x_y1   \\é"
+ },
+ {
+  "in": "](https://x.org)b](javascript:x)()]_\\[(`",
+  "out": "\\](https://x.org)b\\](javascript:x)()\\]\\_\\[(\\`",
+  "html": "](\u003ca href=\"https://x.org)b](javascript:x)()]_[(`\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)b](javascript:x)()]_[(`\u003c/a\u003e",
+  "plain": "](https://x.org)b](javascript:x)()]_[(`"
+ },
+ {
+  "in": "\n)*\r\n\\**",
+  "out": "\n)\\*\n\\*\\*",
+  "html": "\u003cbr\u003e)*\u003cbr\u003e**",
+  "plain": "\n)*\n**"
+ },
+ {
+  "in": "*](javascript:x)b1[)\r\n**",
+  "out": "\\*\\](javascript:x)b1\\[)\n\\*\\*",
+  "html": "*](javascript:x)b1[)\u003cbr\u003e**",
+  "plain": "*](javascript:x)b1[)\n**"
+ },
+ {
+  "in": "\néhttps://y.org/a\\**[(](https://x.org)",
+  "out": "\néhttps://y.org/a\\*\\*[(](https://x.org)",
+  "html": "\u003cbr\u003eé\u003ca href=\"https://y.org/a**\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a**\u003c/a\u003e\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\"\u003e(\u003c/a\u003e",
+  "plain": "\néhttps://y.org/a**("
+ },
+ {
+  "in": "](https://x.org)**b]x_y](javascript:x)[",
+  "out": "\\](https://x.org)\\*\\*b\\]x_y\\](javascript:x)\\[",
+  "html": "](\u003ca href=\"https://x.org)**b]x_y](javascript:x)[\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)**b]x_y](javascript:x)[\u003c/a\u003e",
+  "plain": "](https://x.org)**b]x_y](javascript:x)["
+ },
+ {
+  "in": " a](https://x.org)_b",
+  "out": " a\\](https://x.org)\\_b",
+  "html": " a](\u003ca href=\"https://x.org)_b\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)_b\u003c/a\u003e",
+  "plain": " a](https://x.org)_b"
+ },
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": "é[)](javascript:x)\\* a[](https://x.org)](javascript:x)",
+  "out": "é\\[)\\](javascript:x)\\* a\\[\\](https://x.org)\\](javascript:x)",
+  "html": "é[)](javascript:x)* a[](\u003ca href=\"https://x.org)](javascript:x\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)](javascript:x\u003c/a\u003e)",
+  "plain": "é[)](javascript:x)* a[](https://x.org)](javascript:x)"
+ },
+ {
+  "in": "](https://x.org)_ ]\n**`]ab\n",
+  "out": "\\](https://x.org)\\_ \\]\n\\*\\*\\`\\]ab\n",
+  "html": "](\u003ca href=\"https://x.org)_\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)_\u003c/a\u003e ]\u003cbr\u003e**`]ab\u003cbr\u003e",
+  "plain": "](https://x.org)_ ]\n**`]ab\n"
+ },
+ {
+  "in": "1`](https://x.org)**](javascript:x)x_y`)\\",
+  "out": "1`](https://x.org)**](javascript:x)x_y`)\\\\",
+  "html": "1\u003ccode\u003e](https://x.org)**](javascript:x)x_y\u003c/code\u003e)\\",
+  "plain": "1](https://x.org)**](javascript:x)x_y)\\"
+ },
+ {
+  "in": "https://y.org/a(",
+  "out": "https://y.org/a(",
+  "html": "\u003ca href=\"https://y.org/a(\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a(\u003c/a\u003e",
+  "plain": "https://y.org/a("
+ },
+ {
+  "in": "[\r\n](javascript:x)https://y.org/a1https://y.org/a",
+  "out": "\\[\n\\](javascript:x)https://y.org/a1https://y.org/a",
+  "html": "[\u003cbr\u003e](javascript:x)\u003ca href=\"https://y.org/a1https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a1https://y.org/a\u003c/a\u003e",
+  "plain": "[\n](javascript:x)https://y.org/a1https://y.org/a"
+ },
+ {
+  "in": ")1_",
+  "out": ")1\\_",
+  "html": ")1_",
+  "plain": ")1_"
+ },
+ {
+  "in": "(]é [)https://y.org/aa]\\\r\na\nhttps://y.org/a",
+  "out": "(\\]é \\[)https://y.org/aa\\]\\\na\nhttps://y.org/a",
+  "html": "(]é [)\u003ca href=\"https://y.org/aa]\\\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/aa]\\\u003c/a\u003e\u003cbr\u003ea\u003cbr\u003e\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e",
+  "plain": "(]é [)https://y.org/aa]\\\na\nhttps://y.org/a"
+ },
+ {
+  "in": " ](https://x.org)[](https://x.org)ahttps://y.org/a(https://y.org/a[ \r\n",
+  "out": " \\](https://x.org)\\[\\](https://x.org)ahttps://y.org/a(https://y.org/a\\[ \n",
+  "html": " ](\u003ca href=\"https://x.org)[](https://x.org)ahttps://y.org/a(https://y.org/a[\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)[](https://x.org)ahttps://y.org/a(https://y.org/a[\u003c/a\u003e \u003cbr\u003e",
+  "plain": " ](https://x.org)[](https://x.org)ahttps://y.org/a(https://y.org/a[ \n"
+ },
+ {
+  "in": " ](https://x.org)****[x_y\n \r\n\r\n\r\né\r\n\n`",
+  "out": " \\](https://x.org)\\*\\*\\*\\*\\[x_y\n \n\n\né\n\n\\`",
+  "html": " ](\u003ca href=\"https://x.org)****[x_y\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)****[x_y\u003c/a\u003e\u003cbr\u003e \u003cbr\u003e\u003cbr\u003e\u003cbr\u003eé\u003cbr\u003e\u003cbr\u003e`",
+  "plain": " ](https://x.org)****[x_y\n \n\n\né\n\n`"
+ },
+ {
+  "in": "a(_](https://x.org)] (\n_**(*b\\](javascript:x)",
+  "out": "a(\\_\\](https://x.org)\\] (\n\\_\\*\\*(\\*b\\](javascript:x)",
+  "html": "a(_](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)] (\u003cbr\u003e_**(*b](javascript:x)",
+  "plain": "a(_](https://x.org)] (\n_**(*b](javascript:x)"
+ },
+ {
+  "in": "`**()_\n (  )https://y.org/a\n",
+  "out": "\\`\\*\\*()\\_\n (  )https://y.org/a\n",
+  "html": "`**()_\u003cbr\u003e (  )\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e\u003cbr\u003e",
+  "plain": "`**()_\n (  )https://y.org/a\n"
+ },
+ {
+  "in": "\n\r\nhttps://y.org/aa](https://x.org)_b ééx_y\n",
+  "out": "\n\nhttps://y.org/aa\\](https://x.org)\\_b ééx_y\n",
+  "html": "\u003cbr\u003e\u003cbr\u003e\u003ca href=\"https://y.org/aa](https://x.org)_b\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/aa](https://x.org)_b\u003c/a\u003e ééx_y\u003cbr\u003e",
+  "plain": "\n\nhttps://y.org/aa](https://x.org)_b ééx_y\n"
+ },
+ {
+  "in": "**\r\n1\\\n\\](javascript:x)  1**",
+  "out": "\\*\\*\n1\\\n\\](javascript:x)  1\\*\\*",
+  "html": "**\u003cbr\u003e1\\\u003cbr\u003e](javascript:x)  1**",
+  "plain": "**\n1\\\n](javascript:x)  1**"
+ },
+ {
+  "in": "a(a",
+  "out": "a(a",
+  "html": "a(a",
+  "plain": "a(a"
+ },
+ {
+  "in": "\n _ ](https://x.org)1]]é",
+  "out": "\n \\_ \\](https://x.org)1\\]\\]é",
+  "html": "\u003cbr\u003e _ ](\u003ca href=\"https://x.org)1]]é\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)1]]é\u003c/a\u003e",
+  "plain": "\n _ ](https://x.org)1]]é"
+ },
+ {
+  "in": "**  **[ x_y",
+  "out": "\\*\\*  \\*\\*\\[ x_y",
+  "html": "**  **[ x_y",
+  "plain": "**  **[ x_y"
+ },
+ {
+  "in": " *** \néhttps://y.org/a\\](https://x.org)** []",
+  "out": " **\\* \néhttps://y.org/a\\](https://x.org)** \\[\\]",
+  "html": " \u003cstrong\u003e* \u003cbr\u003eé\u003ca href=\"https://y.org/a](https://x.org)\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a](https://x.org)\u003c/a\u003e\u003c/strong\u003e []",
+  "plain": " * \néhttps://y.org/a](https://x.org) []"
+ },
+ {
+  "in": "\\",
+  "out": "\\\\",
+  "html": "\\",
+  "plain": "\\"
+ },
+ {
+  "in": "[\\\n\r\n (\nhttps://y.org/a\r\n  \r\n",
+  "out": "\\[\\\n\n (\nhttps://y.org/a\n  \n",
+  "html": "[\\\u003cbr\u003e\u003cbr\u003e (\u003cbr\u003e\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e\u003cbr\u003e  \u003cbr\u003e",
+  "plain": "[\\\n\n (\nhttps://y.org/a\n  \n"
+ },
+ {
+  "in": "é(()a_](javascript:x))",
+  "out": "é(()a\\_\\](javascript:x))",
+  "html": "é(()a_](javascript:x))",
+  "plain": "é(()a_](javascript:x))"
+ },
+ {
+  "in": "b[",
+  "out": "b\\[",
+  "html": "b[",
+  "plain": "b["
+ },
+ {
+  "in": "]x_yhttps://y.org/a]   a\r\n ",
+  "out": "\\]x_yhttps://y.org/a\\]   a\n ",
+  "html": "]x_y\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e]   a\u003cbr\u003e ",
+  "plain": "]x_yhttps://y.org/a]   a\n "
+ },
+ {
+  "in": "ax_y__",
+  "out": "ax_y\\_\\_",
+  "html": "ax_y__",
+  "plain": "ax_y__"
+ },
+ {
+  "in": "https://y.org/aé",
+  "out": "https://y.org/aé",
+  "html": "\u003ca href=\"https://y.org/aé\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/aé\u003c/a\u003e",
+  "plain": "https://y.org/aé"
+ },
+ {
+  "in": " é_x_y`   ][",
+  "out": " é_x_y\\`   \\]\\[",
+  "html": " é_x_y`   ][",
+  "plain": " é_x_y`   ]["
+ },
+ {
+  "in": "\nx_y_\n**https://y.org/aé_[",
+  "out": "\nx_y\\_\n\\*\\*https://y.org/aé\\_\\[",
+  "html": "\u003cbr\u003ex_y_\u003cbr\u003e**\u003ca href=\"https://y.org/aé_[\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/aé_[\u003c/a\u003e",
+  "plain": "\nx_y_\n**https://y.org/aé_["
+ },
+ {
+  "in": "`](\n](https://x.org) (*](javascript:x)\r\n*",
+  "out": "\\`\\](\n\\](https://x.org) (\\*\\](javascript:x)\n\\*",
+  "html": "`](\u003cbr\u003e](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e) (*](javascript:x)\u003cbr\u003e*",
+  "plain": "`](\n](https://x.org) (*](javascript:x)\n*"
+ },
+ {
+  "in": "_](javascript:x)(](javascript:x)\r\n bhttps://y.org/a( \n](javascript:x)1é",
+  "out": "\\_\\](javascript:x)(\\](javascript:x)\n bhttps://y.org/a( \n\\](javascript:x)1é",
+  "html": "_](javascript:x)(](javascript:x)\u003cbr\u003e b\u003ca href=\"https://y.org/a(\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a(\u003c/a\u003e \u003cbr\u003e](javascript:x)1é",
+  "plain": "_](javascript:x)(](javascript:x)\n bhttps://y.org/a( \n](javascript:x)1é"
+ },
+ {
+  "in": "https://y.org/ab",
+  "out": "https://y.org/ab",
+  "html": "\u003ca href=\"https://y.org/ab\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/ab\u003c/a\u003e",
+  "plain": "https://y.org/ab"
+ },
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": "](javascript:x)_(\\*x_y\r\n](https://x.org)  ",
+  "out": "\\](javascript:x)\\_(\\*x_y\n\\](https://x.org)  ",
+  "html": "](javascript:x)_(*x_y\u003cbr\u003e](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)  ",
+  "plain": "](javascript:x)_(*x_y\n](https://x.org)  "
+ },
+ {
+  "in": "_  _`\\]  ",
+  "out": "\\_  \\_\\`\\]  ",
+  "html": "_  _`]  ",
+  "plain": "_  _`]  "
+ },
+ {
+  "in": "1*_)x_yhttps://y.org/ax_y** ](javascript:x)_",
+  "out": "1\\*_)x_yhttps://y.org/ax_y\\*\\* \\](javascript:x)_",
+  "html": "1*\u003cem\u003e)x_y\u003ca href=\"https://y.org/ax_y**\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/ax_y**\u003c/a\u003e ](javascript:x)\u003c/em\u003e",
+  "plain": "1*)x_yhttps://y.org/ax_y** ](javascript:x)"
+ },
+ {
+  "in": "](https://x.org)bhttps://y.org/ab",
+  "out": "\\](https://x.org)bhttps://y.org/ab",
+  "html": "](\u003ca href=\"https://x.org)bhttps://y.org/ab\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)bhttps://y.org/ab\u003c/a\u003e",
+  "plain": "](https://x.org)bhttps://y.org/ab"
+ },
+ {
+  "in": "ab[x_y\\",
+  "out": "ab\\[x_y\\\\",
+  "html": "ab[x_y\\",
+  "plain": "ab[x_y\\"
+ },
+ {
+  "in": "a",
+  "out": "a",
+  "html": "a",
+  "plain": "a"
+ },
+ {
+  "in": "](https://x.org) ahttps://y.org/a)éx_y__\na",
+  "out": "\\](https://x.org) ahttps://y.org/a)éx_y\\_\\_\na",
+  "html": "](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e) a\u003ca href=\"https://y.org/a)éx_y__\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a)éx_y__\u003c/a\u003e\u003cbr\u003ea",
+  "plain": "](https://x.org) ahttps://y.org/a)éx_y__\na"
+ },
+ {
+  "in": "https://y.org/aa x_yx_yx_y](https://x.org)a",
+  "out": "https://y.org/aa x_yx_yx_y\\](https://x.org)a",
+  "html": "\u003ca href=\"https://y.org/aa\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/aa\u003c/a\u003e x_yx_yx_y](\u003ca href=\"https://x.org)a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)a\u003c/a\u003e",
+  "plain": "https://y.org/aa x_yx_yx_y](https://x.org)a"
+ },
+ {
+  "in": "_ a\r\n](https://x.org)",
+  "out": "\\_ a\n\\](https://x.org)",
+  "html": "_ a\u003cbr\u003e](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)",
+  "plain": "_ a\n](https://x.org)"
+ },
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": "https://y.org/a](javascript:x)",
+  "out": "https://y.org/a\\](javascript:x)",
+  "html": "\u003ca href=\"https://y.org/a](javascript:x)\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a](javascript:x)\u003c/a\u003e",
+  "plain": "https://y.org/a](javascript:x)"
+ },
+ {
+  "in": "**_\n\r\n\nx_y ",
+  "out": "\\*\\*\\_\n\n\nx_y ",
+  "html": "**_\u003cbr\u003e\u003cbr\u003e\u003cbr\u003ex_y ",
+  "plain": "**_\n\n\nx_y "
+ },
+ {
+  "in": "\\_",
+  "out": "\\_",
+  "html": "_",
+  "plain": "_"
+ },
+ {
+  "in": "\n*(",
+  "out": "\n\\*(",
+  "html": "\u003cbr\u003e*(",
+  "plain": "\n*("
+ },
+ {
+  "in": "(*https://y.org/a\n](https://x.org)](javascript:x)\n_\r\n**`\r\n",
+  "out": "(\\*https://y.org/a\n\\](https://x.org)\\](javascript:x)\n\\_\n\\*\\*\\`\n",
+  "html": "(*\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e\u003cbr\u003e](\u003ca href=\"https://x.org)](javascript:x\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)](javascript:x\u003c/a\u003e)\u003cbr\u003e_\u003cbr\u003e**`\u003cbr\u003e",
+  "plain": "(*https://y.org/a\n](https://x.org)](javascript:x)\n_\n**`\n"
+ },
+ {
+  "in": " é https://y.org/a_]* **",
+  "out": " é https://y.org/a\\_\\]\\* \\*\\*",
+  "html": " é \u003ca href=\"https://y.org/a_]*\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a_]*\u003c/a\u003e **",
+  "plain": " é https://y.org/a_]* **"
+ },
+ {
+  "in": "https://y.org/ab\n\r\n[[ a](https://x.org)*](javascript:x)]1)`",
+  "out": "https://y.org/ab\n\n\\[[ a](https://x.org)\\*\\](javascript:x)\\]1)\\`",
+  "html": "\u003ca href=\"https://y.org/ab\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/ab\u003c/a\u003e\u003cbr\u003e\u003cbr\u003e[\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\"\u003e a\u003c/a\u003e*](javascript:x)]1)`",
+  "plain": "https://y.org/ab\n\n[ a*](javascript:x)]1)`"
+ },
+ {
+  "in": "_ ](javascript:x)]\r\n",
+  "out": "\\_ \\](javascript:x)\\]\n",
+  "html": "_ ](javascript:x)]\u003cbr\u003e",
+  "plain": "_ ](javascript:x)]\n"
+ },
+ {
+  "in": "](https://x.org)1( éé*https://y.org/a1",
+  "out": "\\](https://x.org)1( éé\\*https://y.org/a1",
+  "html": "](\u003ca href=\"https://x.org)1(\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)1(\u003c/a\u003e éé*\u003ca href=\"https://y.org/a1\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a1\u003c/a\u003e",
+  "plain": "](https://x.org)1( éé*https://y.org/a1"
+ },
+ {
+  "in": "https://y.org/a](https://x.org)",
+  "out": "https://y.org/a\\](https://x.org)",
+  "html": "\u003ca href=\"https://y.org/a](https://x.org)\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a](https://x.org)\u003c/a\u003e",
+  "plain": "https://y.org/a](https://x.org)"
+ },
+ {
+  "in": "\\",
+  "out": "\\\\",
+  "html": "\\",
+  "plain": "\\"
+ },
+ {
+  "in": " \r\nx_y https://y.org/a)a ",
+  "out": " \nx_y https://y.org/a)a ",
+  "html": " \u003cbr\u003ex_y \u003ca href=\"https://y.org/a)a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a)a\u003c/a\u003e ",
+  "plain": " \nx_y https://y.org/a)a "
+ },
+ {
+  "in": "1 1a( **x_y\r\n**)",
+  "out": "1 1a( \\*\\*x_y\n\\*\\*)",
+  "html": "1 1a( **x_y\u003cbr\u003e**)",
+  "plain": "1 1a( **x_y\n**)"
+ },
+ {
+  "in": "**)\n1",
+  "out": "\\*\\*)\n1",
+  "html": "**)\u003cbr\u003e1",
+  "plain": "**)\n1"
+ },
+ {
+  "in": " x_y\\\r\n1** x_y_(*] ](https://x.org)",
+  "out": " x_y\\\n1\\*\\* x_y\\_(\\*\\] \\](https://x.org)",
+  "html": " x_y\\\u003cbr\u003e1** x_y_(*] ](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)",
+  "plain": " x_y\\\n1** x_y_(*] ](https://x.org)"
+ },
+ {
+  "in": " `\\___\r\n_](https://x.org)",
+  "out": " \\`\\_\\_\\_\n\\_\\](https://x.org)",
+  "html": " `___\u003cbr\u003e_](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)",
+  "plain": " `___\n_](https://x.org)"
+ },
+ {
+  "in": "]**  \r\n\r\n](https://x.org)",
+  "out": "\\]\\*\\*  \n\n\\](https://x.org)",
+  "html": "]**  \u003cbr\u003e\u003cbr\u003e](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)",
+  "plain": "]**  \n\n](https://x.org)"
+ },
+ {
+  "in": "b\\https://y.org/ahttps://y.org/a`b_x_y[x_y ",
+  "out": "b\\https://y.org/ahttps://y.org/a\\`b_x_y\\[x_y ",
+  "html": "b\\\u003ca href=\"https://y.org/ahttps://y.org/a`b_x_y[x_y\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/ahttps://y.org/a`b_x_y[x_y\u003c/a\u003e ",
+  "plain": "b\\https://y.org/ahttps://y.org/a`b_x_y[x_y "
+ },
+ {
+  "in": " ]a é\r\n)\n*",
+  "out": " \\]a é\n)\n\\*",
+  "html": " ]a é\u003cbr\u003e)\u003cbr\u003e*",
+  "plain": " ]a é\n)\n*"
+ },
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": "b**(*b",
+  "out": "b\\*\\*(\\*b",
+  "html": "b**(*b",
+  "plain": "b**(*b"
+ },
+ {
+  "in": "a",
+  "out": "a",
+  "html": "a",
+  "plain": "a"
+ },
+ {
+  "in": "  b\n](https://x.org)",
+  "out": "  b\n\\](https://x.org)",
+  "html": "  b\u003cbr\u003e](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)",
+  "plain": "  b\n](https://x.org)"
+ },
+ {
+  "in": "ba*\\[\n[\n1](javascript:x)](https://x.org)a**x_y\r\n",
+  "out": "ba\\*\\[\n[\n1\\](javascript:x)](https://x.org)a\\*\\*x_y\n",
+  "html": "ba*[\u003cbr\u003e\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\"\u003e\u003cbr\u003e1](javascript:x)\u003c/a\u003ea**x_y\u003cbr\u003e",
+  "plain": "ba*[\n\n1](javascript:x)a**x_y\n"
+ },
+ {
+  "in": "*) **b(* https://y.org/a",
+  "out": "\\*) \\*\\*b(\\* https://y.org/a",
+  "html": "*) **b(* \u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e",
+  "plain": "*) **b(* https://y.org/a"
+ },
+ {
+  "in": "b](javascript:x))\\](https://x.org)https://y.org/a(  https://y.org/a\\1",
+  "out": "b\\](javascript:x))\\](https://x.org)https://y.org/a(  https://y.org/a\\1",
+  "html": "b](javascript:x))](\u003ca href=\"https://x.org)https://y.org/a(\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)https://y.org/a(\u003c/a\u003e  \u003ca href=\"https://y.org/a\\1\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\\1\u003c/a\u003e",
+  "plain": "b](javascript:x))](https://x.org)https://y.org/a(  https://y.org/a\\1"
+ },
+ {
+  "in": "**",
+  "out": "\\*\\*",
+  "html": "**",
+  "plain": "**"
+ },
+ {
+  "in": "bé)é*(\na",
+  "out": "bé)é\\*(\na",
+  "html": "bé)é*(\u003cbr\u003ea",
+  "plain": "bé)é*(\na"
+ },
+ {
+  "in": "https://y.org/a)",
+  "out": "https://y.org/a)",
+  "html": "\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e)",
+  "plain": "https://y.org/a)"
+ },
+ {
+  "in": "x_y\n **`\n\r\n\r\n\r\n)_b",
+  "out": "x_y\n \\*\\*\\`\n\n\n\n)\\_b",
+  "html": "x_y\u003cbr\u003e **`\u003cbr\u003e\u003cbr\u003e\u003cbr\u003e\u003cbr\u003e)_b",
+  "plain": "x_y\n **`\n\n\n\n)_b"
+ },
+ {
+  "in": "\r\n\n(b[)(_é",
+  "out": "\n\n(b\\[)(\\_é",
+  "html": "\u003cbr\u003e\u003cbr\u003e(b[)(_é",
+  "plain": "\n\n(b[)(_é"
+ },
+ {
+  "in": "(aa(](https://x.org)]`https://y.org/a \r\n",
+  "out": "(aa(\\](https://x.org)\\]\\`https://y.org/a \n",
+  "html": "(aa(](\u003ca href=\"https://x.org)]`https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)]`https://y.org/a\u003c/a\u003e \u003cbr\u003e",
+  "plain": "(aa(](https://x.org)]`https://y.org/a \n"
+ },
+ {
+  "in": "`",
+  "out": "\\`",
+  "html": "`",
+  "plain": "`"
+ },
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": "** https://y.org/a ]*x_y(",
+  "out": "\\*\\* https://y.org/a \\]\\*x_y(",
+  "html": "** \u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e ]*x_y(",
+  "plain": "** https://y.org/a ]*x_y("
+ },
+ {
+  "in": " ](https://x.org)https://y.org/a](https://x.org)](https://x.org)](https://x.org)\r\n[ b*",
+  "out": " \\](https://x.org)https://y.org/a\\](https://x.org)\\](https://x.org)\\](https://x.org)\n\\[ b\\*",
+  "html": " ](\u003ca href=\"https://x.org)https://y.org/a](https://x.org)](https://x.org)](https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)https://y.org/a](https://x.org)](https://x.org)](https://x.org\u003c/a\u003e)\u003cbr\u003e[ b*",
+  "plain": " ](https://x.org)https://y.org/a](https://x.org)](https://x.org)](https://x.org)\n[ b*"
+ },
+ {
+  "in": "](javascript:x)\r\n] ](javascript:x)_]https://y.org/a](https://x.org)",
+  "out": "\\](javascript:x)\n\\] \\](javascript:x)\\_\\]https://y.org/a\\](https://x.org)",
+  "html": "](javascript:x)\u003cbr\u003e] ](javascript:x)_]\u003ca href=\"https://y.org/a](https://x.org)\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a](https://x.org)\u003c/a\u003e",
+  "plain": "](javascript:x)\n] ](javascript:x)_]https://y.org/a](https://x.org)"
+ },
+ {
+  "in": "x_yx_y)****\\   \n\r\n",
+  "out": "x_yx_y)\\*\\*\\*\\*\\   \n\n",
+  "html": "x_yx_y)****\\   \u003cbr\u003e\u003cbr\u003e",
+  "plain": "x_yx_y)****\\   \n\n"
+ },
+ {
+  "in": "\\b )(1x_y `` ",
+  "out": "\\b )(1x_y \\`\\` ",
+  "html": "\\b )(1x_y `` ",
+  "plain": "\\b )(1x_y `` "
+ },
+ {
+  "in": "é \n1 ",
+  "out": "é \n1 ",
+  "html": "é \u003cbr\u003e1 ",
+  "plain": "é \n1 "
+ },
+ {
+  "in": "\\](https://x.org)",
+  "out": "\\](https://x.org)",
+  "html": "](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)",
+  "plain": "](https://x.org)"
+ },
+ {
+  "in": "a`[bhttps://y.org/a",
+  "out": "a\\`\\[bhttps://y.org/a",
+  "html": "a`[b\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e",
+  "plain": "a`[bhttps://y.org/a"
+ },
+ {
+  "in": " b`a\n]*https://y.org/a",
+  "out": " b\\`a\n\\]\\*https://y.org/a",
+  "html": " b`a\u003cbr\u003e]*\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e",
+  "plain": " b`a\n]*https://y.org/a"
+ },
+ {
+  "in": "`",
+  "out": "\\`",
+  "html": "`",
+  "plain": "`"
+ },
+ {
+  "in": "\n*1 [x_y]](https://x.org)\n*](javascript:x)",
+  "out": "\n\\*1 [x_y\\]](https://x.org)\n\\*\\](javascript:x)",
+  "html": "\u003cbr\u003e*1 \u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\"\u003ex_y]\u003c/a\u003e\u003cbr\u003e*](javascript:x)",
+  "plain": "\n*1 x_y]\n*](javascript:x)"
+ },
+ {
+  "in": "\\1 *`(  [b[\nhttps://y.org/a",
+  "out": "\\1 \\*\\`(  \\[b\\[\nhttps://y.org/a",
+  "html": "\\1 *`(  [b[\u003cbr\u003e\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e",
+  "plain": "\\1 *`(  [b[\nhttps://y.org/a"
+ },
+ {
+  "in": "]bé[])",
+  "out": "\\]bé\\[\\])",
+  "html": "]bé[])",
+  "plain": "]bé[])"
+ },
+ {
+  "in": "https://y.org/a x_y",
+  "out": "https://y.org/a x_y",
+  "html": "\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e x_y",
+  "plain": "https://y.org/a x_y"
+ },
+ {
+  "in": "a() ",
+  "out": "a() ",
+  "html": "a() ",
+  "plain": "a() "
+ },
+ {
+  "in": "**](javascript:x) 1]**)",
+  "out": "**\\](javascript:x) 1\\]**)",
+  "html": "\u003cstrong\u003e](javascript:x) 1]\u003c/strong\u003e)",
+  "plain": "](javascript:x) 1])"
+ },
+ {
+  "in": "\\](https://x.org)",
+  "out": "\\](https://x.org)",
+  "html": "](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)",
+  "plain": "](https://x.org)"
+ },
+ {
+  "in": "] ",
+  "out": "\\] ",
+  "html": "] ",
+  "plain": "] "
+ },
+ {
+  "in": "1)*](javascript:x)1é](https://x.org)](https://x.org)] [b",
+  "out": "1)\\*\\](javascript:x)1é\\](https://x.org)\\](https://x.org)\\] \\[b",
+  "html": "1)*](javascript:x)1é](\u003ca href=\"https://x.org)](https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)](https://x.org\u003c/a\u003e)] [b",
+  "plain": "1)*](javascript:x)1é](https://x.org)](https://x.org)] [b"
+ },
+ {
+  "in": "x_y)`",
+  "out": "x_y)\\`",
+  "html": "x_y)`",
+  "plain": "x_y)`"
+ },
+ {
+  "in": "b_](https://x.org)]a **",
+  "out": "b\\_\\](https://x.org)\\]a \\*\\*",
+  "html": "b_](\u003ca href=\"https://x.org)]a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)]a\u003c/a\u003e **",
+  "plain": "b_](https://x.org)]a **"
+ },
+ {
+  "in": "1x_y](https://x.org)  ",
+  "out": "1x_y\\](https://x.org)  ",
+  "html": "1x_y](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)  ",
+  "plain": "1x_y](https://x.org)  "
+ },
+ {
+  "in": ")a))[\\\n)\\ ",
+  "out": ")a))\\[\\\n)\\ ",
+  "html": ")a))[\\\u003cbr\u003e)\\ ",
+  "plain": ")a))[\\\n)\\ "
+ },
+ {
+  "in": "\r\n",
+  "out": "\n",
+  "html": "\u003cbr\u003e",
+  "plain": "\n"
+ },
+ {
+  "in": "[",
+  "out": "\\[",
+  "html": "[",
+  "plain": "["
+ },
+ {
+  "in": "( \\](javascript:x)\n]_`https://y.org/a](javascript:x) `",
+  "out": "( \\](javascript:x)\n\\]\\_`https://y.org/a](javascript:x) `",
+  "html": "( ](javascript:x)\u003cbr\u003e]_\u003ccode\u003ehttps://y.org/a](javascript:x) \u003c/code\u003e",
+  "plain": "( ](javascript:x)\n]_https://y.org/a](javascript:x) "
+ },
+ {
+  "in": "a](https://x.org)11]]\né`\n_[x_y)\r\n",
+  "out": "a\\](https://x.org)11\\]\\]\né\\`\n\\_\\[x_y)\n",
+  "html": "a](\u003ca href=\"https://x.org)11\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)11\u003c/a\u003e]]\u003cbr\u003eé`\u003cbr\u003e_[x_y)\u003cbr\u003e",
+  "plain": "a](https://x.org)11]]\né`\n_[x_y)\n"
+ },
+ {
+  "in": "(",
+  "out": "(",
+  "html": "(",
+  "plain": "("
+ },
+ {
+  "in": "é\r\n",
+  "out": "é\n",
+  "html": "é\u003cbr\u003e",
+  "plain": "é\n"
+ },
+ {
+  "in": "`\\\\https://y.org/aa1a",
+  "out": "\\`\\https://y.org/aa1a",
+  "html": "`\\\u003ca href=\"https://y.org/aa1a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/aa1a\u003c/a\u003e",
+  "plain": "`\\https://y.org/aa1a"
+ },
+ {
+  "in": "bé ",
+  "out": "bé ",
+  "html": "bé ",
+  "plain": "bé "
+ },
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": "é* ](https://x.org)[ é",
+  "out": "é\\* \\](https://x.org)\\[ é",
+  "html": "é* ](\u003ca href=\"https://x.org)[\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)[\u003c/a\u003e é",
+  "plain": "é* ](https://x.org)[ é"
+ },
+ {
+  "in": " ",
+  "out": " ",
+  "html": " ",
+  "plain": " "
+ },
+ {
+  "in": "]aéhttps://y.org/a \\](https://x.org)b_`](javascript:x)](https://x.org)x_y",
+  "out": "\\]aéhttps://y.org/a \\](https://x.org)b\\_\\`\\](javascript:x)\\](https://x.org)x_y",
+  "html": "]aé\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e ](\u003ca href=\"https://x.org)b_`](javascript:x)](https://x.org)x_y\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)b_`](javascript:x)](https://x.org)x_y\u003c/a\u003e",
+  "plain": "]aéhttps://y.org/a ](https://x.org)b_`](javascript:x)](https://x.org)x_y"
+ },
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": " éx_yx_y**](https://x.org)\\",
+  "out": " éx_yx_y\\*\\*\\](https://x.org)\\\\",
+  "html": " éx_yx_y**](\u003ca href=\"https://x.org)\\\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)\\\u003c/a\u003e",
+  "plain": " éx_yx_y**](https://x.org)\\"
+ },
+ {
+  "in": "1](javascript:x))](https://x.org))[ ](javascript:x) ) ](javascript:x)bx_y",
+  "out": "1\\](javascript:x))\\](https://x.org))\\[ \\](javascript:x) ) \\](javascript:x)bx_y",
+  "html": "1](javascript:x))](\u003ca href=\"https://x.org))[\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org))[\u003c/a\u003e ](javascript:x) ) ](javascript:x)bx_y",
+  "plain": "1](javascript:x))](https://x.org))[ ](javascript:x) ) ](javascript:x)bx_y"
+ },
+ {
+  "in": "***[",
+  "out": "\\*\\*\\*\\[",
+  "html": "***[",
+  "plain": "***["
+ },
+ {
+  "in": "b****",
+  "out": "b\\*\\*\\*\\*",
+  "html": "b****",
+  "plain": "b****"
+ },
+ {
+  "in": " *](javascript:x)\r\n]]` b 1b",
+  "out": " \\*\\](javascript:x)\n\\]\\]\\` b 1b",
+  "html": " *](javascript:x)\u003cbr\u003e]]` b 1b",
+  "plain": " *](javascript:x)\n]]` b 1b"
+ },
+ {
+  "in": ") _](https://x.org)**éhttps://y.org/a ](https://x.org)`([[`",
+  "out": ") \\_\\](https://x.org)\\*\\*éhttps://y.org/a \\](https://x.org)`([[`",
+  "html": ") _](\u003ca href=\"https://x.org)**éhttps://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)**éhttps://y.org/a\u003c/a\u003e ](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)\u003ccode\u003e([[\u003c/code\u003e",
+  "plain": ") _](https://x.org)**éhttps://y.org/a ](https://x.org)([["
+ },
+ {
+  "in": "é\\",
+  "out": "é\\\\",
+  "html": "é\\",
+  "plain": "é\\"
+ },
+ {
+  "in": "é`x_yé   \\[\r\n",
+  "out": "é\\`x_yé   \\[\n",
+  "html": "é`x_yé   [\u003cbr\u003e",
+  "plain": "é`x_yé   [\n"
+ },
+ {
+  "in": "[**[é",
+  "out": "\\[\\*\\*\\[é",
+  "html": "[**[é",
+  "plain": "[**[é"
+ },
+ {
+  "in": "\n\n](javascript:x)]",
+  "out": "\n\n\\](javascript:x)\\]",
+  "html": "\u003cbr\u003e\u003cbr\u003e](javascript:x)]",
+  "plain": "\n\n](javascript:x)]"
+ },
+ {
+  "in": " 1`",
+  "out": " 1\\`",
+  "html": " 1`",
+  "plain": " 1`"
+ },
+ {
+  "in": "](https://x.org)(\\)é)**",
+  "out": "\\](https://x.org)(\\)é)\\*\\*",
+  "html": "](\u003ca href=\"https://x.org)(\\)é)**\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)(\\)é)**\u003c/a\u003e",
+  "plain": "](https://x.org)(\\)é)**"
+ },
+ {
+  "in": "1https://y.org/a_x_y] \r\n](https://x.org)",
+  "out": "1https://y.org/a_x_y\\] \n\\](https://x.org)",
+  "html": "1\u003ca href=\"https://y.org/a_x_y\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a_x_y\u003c/a\u003e] \u003cbr\u003e](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)",
+  "plain": "1https://y.org/a_x_y] \n](https://x.org)"
+ },
+ {
+  "in": "b](https://x.org)](javascript:x)](https://x.org)  ",
+  "out": "b\\](https://x.org)\\](javascript:x)\\](https://x.org)  ",
+  "html": "b](\u003ca href=\"https://x.org)](javascript:x)](https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)](javascript:x)](https://x.org\u003c/a\u003e)  ",
+  "plain": "b](https://x.org)](javascript:x)](https://x.org)  "
+ },
+ {
+  "in": ")(b**é[_*x_yé ](https://x.org)",
+  "out": ")(b\\*\\*é[\\_\\*x_yé ](https://x.org)",
+  "html": ")(b**é\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\"\u003e_*x_yé \u003c/a\u003e",
+  "plain": ")(b**é_*x_yé "
+ },
+ {
+  "in": "_éx_y",
+  "out": "\\_éx_y",
+  "html": "_éx_y",
+  "plain": "_éx_y"
+ },
+ {
+  "in": "b",
+  "out": "b",
+  "html": "b",
+  "plain": "b"
+ },
+ {
+  "in": "](javascript:x) () _\r\n",
+  "out": "\\](javascript:x) () \\_\n",
+  "html": "](javascript:x) () _\u003cbr\u003e",
+  "plain": "](javascript:x) () _\n"
+ },
+ {
+  "in": "1__",
+  "out": "1\\_\\_",
+  "html": "1__",
+  "plain": "1__"
+ },
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": "\r\n\\ é \\",
+  "out": "\n\\ é \\\\",
+  "html": "\u003cbr\u003e\\ é \\",
+  "plain": "\n\\ é \\"
+ },
+ {
+  "in": "\\)https://y.org/a1 )é](https://x.org)b* a",
+  "out": "\\)https://y.org/a1 )é\\](https://x.org)b\\* a",
+  "html": "\\)\u003ca href=\"https://y.org/a1\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a1\u003c/a\u003e )é](\u003ca href=\"https://x.org)b*\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)b*\u003c/a\u003e a",
+  "plain": "\\)https://y.org/a1 )é](https://x.org)b* a"
+ },
+ {
+  "in": "(` b  ](https://x.org)[)\n[)**",
+  "out": "(\\` b  \\](https://x.org)\\[)\n\\[)\\*\\*",
+  "html": "(` b  ](\u003ca href=\"https://x.org)[\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)[\u003c/a\u003e)\u003cbr\u003e[)**",
+  "plain": "(` b  ](https://x.org)[)\n[)**"
+ },
+ {
+  "in": "\r\n\\* \\\na**https://y.org/a",
+  "out": "\n\\* \\\na\\*\\*https://y.org/a",
+  "html": "\u003cbr\u003e* \\\u003cbr\u003ea**\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e",
+  "plain": "\n* \\\na**https://y.org/a"
+ },
+ {
+  "in": "a](https://x.org)",
+  "out": "a\\](https://x.org)",
+  "html": "a](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)",
+  "plain": "a](https://x.org)"
+ },
+ {
+  "in": "](javascript:x)x_y\\1**\n",
+  "out": "\\](javascript:x)x_y\\1\\*\\*\n",
+  "html": "](javascript:x)x_y\\1**\u003cbr\u003e",
+  "plain": "](javascript:x)x_y\\1**\n"
+ },
+ {
+  "in": "(b\r\nb[**1é)",
+  "out": "(b\nb\\[\\*\\*1é)",
+  "html": "(b\u003cbr\u003eb[**1é)",
+  "plain": "(b\nb[**1é)"
+ },
+ {
+  "in": "https://y.org/a",
+  "out": "https://y.org/a",
+  "html": "\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e",
+  "plain": "https://y.org/a"
+ },
+ {
+  "in": "\\\\a]_éhttps://y.org/a \r\n_](https://x.org)) a",
+  "out": "\\a\\]\\_éhttps://y.org/a \n\\_\\](https://x.org)) a",
+  "html": "\\a]_é\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e \u003cbr\u003e_](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)) a",
+  "plain": "\\a]_éhttps://y.org/a \n_](https://x.org)) a"
+ },
+ {
+  "in": "**](javascript:x)x_ya](javascript:x)[b1é(\r\n",
+  "out": "\\*\\*\\](javascript:x)x_ya\\](javascript:x)\\[b1é(\n",
+  "html": "**](javascript:x)x_ya](javascript:x)[b1é(\u003cbr\u003e",
+  "plain": "**](javascript:x)x_ya](javascript:x)[b1é(\n"
+ },
+ {
+  "in": "bx_y  (1*(**]\r\nb**",
+  "out": "bx_y  (1\\*(**\\]\nb**",
+  "html": "bx_y  (1*(\u003cstrong\u003e]\u003cbr\u003eb\u003c/strong\u003e",
+  "plain": "bx_y  (1*(]\nb"
+ },
+ {
+  "in": "` x_y_ ** ",
+  "out": "\\` x_y\\_ \\*\\* ",
+  "html": "` x_y_ ** ",
+  "plain": "` x_y_ ** "
+ },
+ {
+  "in": "[é](https://x.org)](javascript:x)a]\\a",
+  "out": "[é](https://x.org)\\](javascript:x)a\\]\\a",
+  "html": "\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\"\u003eé\u003c/a\u003e](javascript:x)a]\\a",
+  "plain": "é](javascript:x)a]\\a"
+ },
+ {
+  "in": "](javascript:x))x_y ](javascript:x)](javascript:x)_](javascript:x)1**_**]`",
+  "out": "\\](javascript:x))x_y \\](javascript:x)\\](javascript:x)_\\](javascript:x)1\\*\\*_\\*\\*\\]\\`",
+  "html": "](javascript:x))x_y ](javascript:x)](javascript:x)\u003cem\u003e](javascript:x)1**\u003c/em\u003e**]`",
+  "plain": "](javascript:x))x_y ](javascript:x)](javascript:x)](javascript:x)1****]`"
+ },
+ {
+  "in": "1(](https://x.org)",
+  "out": "1(\\](https://x.org)",
+  "html": "1(](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)",
+  "plain": "1(](https://x.org)"
+ },
+ {
+  "in": "**]**a\n](https://x.org)) **x_y",
+  "out": "**\\]**a\n\\](https://x.org)) \\*\\*x_y",
+  "html": "\u003cstrong\u003e]\u003c/strong\u003ea\u003cbr\u003e](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)) **x_y",
+  "plain": "]a\n](https://x.org)) **x_y"
+ },
+ {
+  "in": "a((a_`\r\n`https://y.org/a](https://x.org)*\r\n",
+  "out": "a((a\\_\\`\n\\`https://y.org/a\\](https://x.org)\\*\n",
+  "html": "a((a_`\u003cbr\u003e`\u003ca href=\"https://y.org/a](https://x.org)*\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a](https://x.org)*\u003c/a\u003e\u003cbr\u003e",
+  "plain": "a((a_`\n`https://y.org/a](https://x.org)*\n"
+ },
+ {
+  "in": " _1é*]https://y.org/a](javascript:x)** ](javascript:x)`",
+  "out": " \\_1é\\*\\]https://y.org/a\\](javascript:x)\\*\\* \\](javascript:x)\\`",
+  "html": " _1é*]\u003ca href=\"https://y.org/a](javascript:x)**\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a](javascript:x)**\u003c/a\u003e ](javascript:x)`",
+  "plain": " _1é*]https://y.org/a](javascript:x)** ](javascript:x)`"
+ },
+ {
+  "in": " \\[x_y ][[b é_]`",
+  "out": " \\[x_y \\]\\[\\[b é\\_\\]\\`",
+  "html": " [x_y ][[b é_]`",
+  "plain": " [x_y ][[b é_]`"
+ },
+ {
+  "in": "\n_https://y.org/a  \\`\r\n1 [* ",
+  "out": "\n\\_https://y.org/a  \\`\n1 \\[\\* ",
+  "html": "\u003cbr\u003e_\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e  `\u003cbr\u003e1 [* ",
+  "plain": "\n_https://y.org/a  `\n1 [* "
+ },
+ {
+  "in": "**\n[(a",
+  "out": "\\*\\*\n\\[(a",
+  "html": "**\u003cbr\u003e[(a",
+  "plain": "**\n[(a"
+ },
+ {
+  "in": "](https://x.org)_é\\https://y.org/a\\]b 1`https://y.org/a1* ",
+  "out": "\\](https://x.org)\\_é\\https://y.org/a\\]b 1\\`https://y.org/a1\\* ",
+  "html": "](\u003ca href=\"https://x.org)_é\\https://y.org/a]b\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)_é\\https://y.org/a]b\u003c/a\u003e 1`\u003ca href=\"https://y.org/a1*\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a1*\u003c/a\u003e ",
+  "plain": "](https://x.org)_é\\https://y.org/a]b 1`https://y.org/a1* "
+ },
+ {
+  "in": "**éb](javascript:x)1é(https://y.org/a](javascript:x)\\",
+  "out": "\\*\\*éb\\](javascript:x)1é(https://y.org/a\\](javascript:x)\\\\",
+  "html": "**éb](javascript:x)1é(\u003ca href=\"https://y.org/a](javascript:x)\\\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a](javascript:x)\\\u003c/a\u003e",
+  "plain": "**éb](javascript:x)1é(https://y.org/a](javascript:x)\\"
+ },
+ {
+  "in": " ",
+  "out": " ",
+  "html": " ",
+  "plain": " "
+ },
+ {
+  "in": "**x_y",
+  "out": "\\*\\*x_y",
+  "html": "**x_y",
+  "plain": "**x_y"
+ },
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": "](javascript:x)\r\n**",
+  "out": "\\](javascript:x)\n\\*\\*",
+  "html": "](javascript:x)\u003cbr\u003e**",
+  "plain": "](javascript:x)\n**"
+ },
+ {
+  "in": " `_a**",
+  "out": " \\`\\_a\\*\\*",
+  "html": " `_a**",
+  "plain": " `_a**"
+ },
+ {
+  "in": "\r\n(bx_ya_)*](javascript:x) (]\néhttps://y.org/a",
+  "out": "\n(bx_ya\\_)\\*\\](javascript:x) (\\]\néhttps://y.org/a",
+  "html": "\u003cbr\u003e(bx_ya_)*](javascript:x) (]\u003cbr\u003eé\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e",
+  "plain": "\n(bx_ya_)*](javascript:x) (]\néhttps://y.org/a"
+ },
+ {
+  "in": "]*",
+  "out": "\\]\\*",
+  "html": "]*",
+  "plain": "]*"
+ },
+ {
+  "in": "]1  ](javascript:x)]]](https://x.org)",
+  "out": "\\]1  \\](javascript:x)\\]\\]\\](https://x.org)",
+  "html": "]1  ](javascript:x)]]](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)",
+  "plain": "]1  ](javascript:x)]]](https://x.org)"
+ },
+ {
+  "in": " \r\n***",
+  "out": " \n\\*\\*\\*",
+  "html": " \u003cbr\u003e***",
+  "plain": " \n***"
+ },
+ {
+  "in": "\\",
+  "out": "\\\\",
+  "html": "\\",
+  "plain": "\\"
+ },
+ {
+  "in": " aé``_x_y[",
+  "out": " aé\\`\\`\\_x_y\\[",
+  "html": " aé``_x_y[",
+  "plain": " aé``_x_y["
+ },
+ {
+  "in": " ",
+  "out": " ",
+  "html": " ",
+  "plain": " "
+ },
+ {
+  "in": "\n](javascript:x)**",
+  "out": "\n\\](javascript:x)\\*\\*",
+  "html": "\u003cbr\u003e](javascript:x)**",
+  "plain": "\n](javascript:x)**"
+ },
+ {
+  "in": "x_ya(`[][](javascript:x)[ ",
+  "out": "x_ya(\\`\\[\\]\\[\\](javascript:x)\\[ ",
+  "html": "x_ya(`[][](javascript:x)[ ",
+  "plain": "x_ya(`[][](javascript:x)[ "
+ },
+ {
+  "in": "bax_y**b\n\r\n",
+  "out": "bax_y\\*\\*b\n\n",
+  "html": "bax_y**b\u003cbr\u003e\u003cbr\u003e",
+  "plain": "bax_y**b\n\n"
+ },
+ {
+  "in": "](https://x.org)x_y](https://x.org)\\é](javascript:x)**b1é*x_y a",
+  "out": "\\](https://x.org)x_y\\](https://x.org)\\é\\](javascript:x)\\*\\*b1é\\*x_y a",
+  "html": "](\u003ca href=\"https://x.org)x_y](https://x.org)\\é](javascript:x)**b1é*x_y\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)x_y](https://x.org)\\é](javascript:x)**b1é*x_y\u003c/a\u003e a",
+  "plain": "](https://x.org)x_y](https://x.org)\\é](javascript:x)**b1é*x_y a"
+ },
+ {
+  "in": "](javascript:x)\r\n1](javascript:x)1](https://x.org)é",
+  "out": "\\](javascript:x)\n1\\](javascript:x)1\\](https://x.org)é",
+  "html": "](javascript:x)\u003cbr\u003e1](javascript:x)1](\u003ca href=\"https://x.org)é\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)é\u003c/a\u003e",
+  "plain": "](javascript:x)\n1](javascript:x)1](https://x.org)é"
+ },
+ {
+  "in": "a\\\n](javascript:x)**1](javascript:x) \\b*)1\\",
+  "out": "a\\\n\\](javascript:x)\\*\\*1\\](javascript:x) \\b\\*)1\\\\",
+  "html": "a\\\u003cbr\u003e](javascript:x)**1](javascript:x) \\b*)1\\",
+  "plain": "a\\\n](javascript:x)**1](javascript:x) \\b*)1\\"
+ },
+ {
+  "in": " **a\\`](https://x.org)[é_]",
+  "out": " \\*\\*a\\`\\](https://x.org)\\[é\\_\\]",
+  "html": " **a`](\u003ca href=\"https://x.org)[é_\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)[é_\u003c/a\u003e]",
+  "plain": " **a`](https://x.org)[é_]"
+ },
+ {
+  "in": "[)é\r\n ](https://x.org)**",
+  "out": "[)é\n ](https://x.org)\\*\\*",
+  "html": "\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\"\u003e)é\u003cbr\u003e \u003c/a\u003e**",
+  "plain": ")é\n **"
+ },
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": "(\r\n_\n ",
+  "out": "(\n\\_\n ",
+  "html": "(\u003cbr\u003e_\u003cbr\u003e ",
+  "plain": "(\n_\n "
+ },
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": "éx_y](https://x.org)\r\n](javascript:x) ) ) \n\\ ",
+  "out": "éx_y\\](https://x.org)\n\\](javascript:x) ) ) \n\\ ",
+  "html": "éx_y](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)\u003cbr\u003e](javascript:x) ) ) \u003cbr\u003e\\ ",
+  "plain": "éx_y](https://x.org)\n](javascript:x) ) ) \n\\ "
+ },
+ {
+  "in": "1)** *é** (https://y.org/a\\]\n](javascript:x)]",
+  "out": "1)\\*\\* \\*é\\*\\* (https://y.org/a\\]\n\\](javascript:x)\\]",
+  "html": "1)** *é** (\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e]\u003cbr\u003e](javascript:x)]",
+  "plain": "1)** *é** (https://y.org/a]\n](javascript:x)]"
+ },
+ {
+  "in": "_*[[ \n](https://x.org)(* b\n ",
+  "out": "\\_\\*\\[[ \n](https://x.org)(\\* b\n ",
+  "html": "_*[\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\"\u003e \u003cbr\u003e\u003c/a\u003e(* b\u003cbr\u003e ",
+  "plain": "_*[ \n(* b\n "
+ },
+ {
+  "in": "**https://y.org/a_[",
+  "out": "\\*\\*https://y.org/a\\_\\[",
+  "html": "**\u003ca href=\"https://y.org/a_[\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a_[\u003c/a\u003e",
+  "plain": "**https://y.org/a_["
+ },
+ {
+  "in": "x_y(***b**bhttps://y.org/a",
+  "out": "x_y(**\\*b**bhttps://y.org/a",
+  "html": "x_y(\u003cstrong\u003e*b\u003c/strong\u003eb\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e",
+  "plain": "x_y(*bbhttps://y.org/a"
+ },
+ {
+  "in": " a\r\n`]\\x_yx_yx_y ",
+  "out": " a\n\\`\\]\\x_yx_yx_y ",
+  "html": " a\u003cbr\u003e`]\\x_yx_yx_y ",
+  "plain": " a\n`]\\x_yx_yx_y "
+ },
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": "\n() `é",
+  "out": "\n() \\`é",
+  "html": "\u003cbr\u003e() `é",
+  "plain": "\n() `é"
+ },
+ {
+  "in": " ]aé* * *\n",
+  "out": " \\]aé\\* \\* \\*\n",
+  "html": " ]aé* * *\u003cbr\u003e",
+  "plain": " ]aé* * *\n"
+ },
+ {
+  "in": " (x_yb** é\\[ ](https://x.org)",
+  "out": " (x_yb\\*\\* é\\[ \\](https://x.org)",
+  "html": " (x_yb** é[ ](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)",
+  "plain": " (x_yb** é[ ](https://x.org)"
+ },
+ {
+  "in": " )é1",
+  "out": " )é1",
+  "html": " )é1",
+  "plain": " )é1"
+ },
+ {
+  "in": "  b __ ",
+  "out": "  b \\_\\_ ",
+  "html": "  b __ ",
+  "plain": "  b __ "
+ },
+ {
+  "in": "  \\\n*\na](javascript:x)[",
+  "out": "  \\\n\\*\na\\](javascript:x)\\[",
+  "html": "  \\\u003cbr\u003e*\u003cbr\u003ea](javascript:x)[",
+  "plain": "  \\\n*\na](javascript:x)["
+ },
+ {
+  "in": "x_y\r\n**)(**()\r\n\\",
+  "out": "x_y\n**)(**()\n\\\\",
+  "html": "x_y\u003cbr\u003e\u003cstrong\u003e)(\u003c/strong\u003e()\u003cbr\u003e\\",
+  "plain": "x_y\n)(()\n\\"
+ },
+ {
+  "in": "_*)( é*",
+  "out": "\\_\\*)( é\\*",
+  "html": "_*)( é*",
+  "plain": "_*)( é*"
+ },
+ {
+  "in": "https://y.org/a\\b",
+  "out": "https://y.org/a\\b",
+  "html": "\u003ca href=\"https://y.org/a\\b\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\\b\u003c/a\u003e",
+  "plain": "https://y.org/a\\b"
+ },
+ {
+  "in": "](javascript:x)https://y.org/a  **",
+  "out": "\\](javascript:x)https://y.org/a  \\*\\*",
+  "html": "](javascript:x)\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e  **",
+  "plain": "](javascript:x)https://y.org/a  **"
+ },
+ {
+  "in": "b1_a*(_\r\né**`*1",
+  "out": "b1_a\\*(\\_\né\\*\\*\\`\\*1",
+  "html": "b1_a*(_\u003cbr\u003eé**`*1",
+  "plain": "b1_a*(_\né**`*1"
+ },
+ {
+  "in": " [](https://x.org)](https://x.org)](javascript:x)** \\",
+  "out": " [\\](https://x.org)](https://x.org)\\](javascript:x)\\*\\* \\\\",
+  "html": " \u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\"\u003e](https://x.org)\u003c/a\u003e](javascript:x)** \\",
+  "plain": " ](https://x.org)](javascript:x)** \\"
+ },
+ {
+  "in": "*\r\n",
+  "out": "\\*\n",
+  "html": "*\u003cbr\u003e",
+  "plain": "*\n"
+ },
+ {
+  "in": "]) \r\n_ ",
+  "out": "\\]) \n\\_ ",
+  "html": "]) \u003cbr\u003e_ ",
+  "plain": "]) \n_ "
+ },
+ {
+  "in": "](``x_y](https://x.org)",
+  "out": "\\](\\`\\`x_y\\](https://x.org)",
+  "html": "](``x_y](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)",
+  "plain": "](``x_y](https://x.org)"
+ },
+ {
+  "in": "b\nx_y**[",
+  "out": "b\nx_y\\*\\*\\[",
+  "html": "b\u003cbr\u003ex_y**[",
+  "plain": "b\nx_y**["
+ },
+ {
+  "in": "`\\](https://x.org)",
+  "out": "\\`\\](https://x.org)",
+  "html": "`](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)",
+  "plain": "`](https://x.org)"
+ },
+ {
+  "in": "\\é éx_yb**",
+  "out": "\\é éx_yb\\*\\*",
+  "html": "\\é éx_yb**",
+  "plain": "\\é éx_yb**"
+ },
+ {
+  "in": "*`a",
+  "out": "\\*\\`a",
+  "html": "*`a",
+  "plain": "*`a"
+ },
+ {
+  "in": "\n\r\n_`(a\r\nx_yhttps://y.org/a( b1  ",
+  "out": "\n\n\\_\\`(a\nx_yhttps://y.org/a( b1  ",
+  "html": "\u003cbr\u003e\u003cbr\u003e_`(a\u003cbr\u003ex_y\u003ca href=\"https://y.org/a(\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a(\u003c/a\u003e b1  ",
+  "plain": "\n\n_`(a\nx_yhttps://y.org/a( b1  "
+ },
+ {
+  "in": "`)",
+  "out": "\\`)",
+  "html": "`)",
+  "plain": "`)"
+ },
+ {
+  "in": "\\** b]x_y ",
+  "out": "\\*\\* b\\]x_y ",
+  "html": "** b]x_y ",
+  "plain": "** b]x_y "
+ },
+ {
+  "in": " [`*[])](https://x.org)(](https://x.org)",
+  "out": " \\[\\`\\*[\\])](https://x.org)(\\](https://x.org)",
+  "html": " [`*\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\"\u003e])\u003c/a\u003e(](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)",
+  "plain": " [`*])(](https://x.org)"
+ },
+ {
+  "in": "_)https://y.org/a](https://x.org)1\\ _b\\`",
+  "out": "\\_)https://y.org/a\\](https://x.org)1\\ \\_b\\`",
+  "html": "_)\u003ca href=\"https://y.org/a](https://x.org)1\\\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a](https://x.org)1\\\u003c/a\u003e _b`",
+  "plain": "_)https://y.org/a](https://x.org)1\\ _b`"
+ },
+ {
+  "in": "\n\n](*[1https://y.org/a(\\1]https://y.org/a**",
+  "out": "\n\n\\](\\*\\[1https://y.org/a(\\1\\]https://y.org/a\\*\\*",
+  "html": "\u003cbr\u003e\u003cbr\u003e](*[1\u003ca href=\"https://y.org/a(\\1]https://y.org/a**\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a(\\1]https://y.org/a**\u003c/a\u003e",
+  "plain": "\n\n](*[1https://y.org/a(\\1]https://y.org/a**"
+ },
+ {
+  "in": "bhttps://y.org/a\n [x_y`",
+  "out": "bhttps://y.org/a\n \\[x_y\\`",
+  "html": "b\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e\u003cbr\u003e [x_y`",
+  "plain": "bhttps://y.org/a\n [x_y`"
+ },
+ {
+  "in": " `](https://x.org)](https://x.org) [*(1https://y.org/a\r\n\\)]",
+  "out": " \\`\\](https://x.org)\\](https://x.org) \\[\\*(1https://y.org/a\n\\)\\]",
+  "html": " `](\u003ca href=\"https://x.org)](https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)](https://x.org\u003c/a\u003e) [*(1\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e\u003cbr\u003e\\)]",
+  "plain": " `](https://x.org)](https://x.org) [*(1https://y.org/a\n\\)]"
+ },
+ {
+  "in": "1*x_yéa\n",
+  "out": "1\\*x_yéa\n",
+  "html": "1*x_yéa\u003cbr\u003e",
+  "plain": "1*x_yéa\n"
+ },
+ {
+  "in": "\n](https://x.org) x_y(\r\n**",
+  "out": "\n\\](https://x.org) x_y(\n\\*\\*",
+  "html": "\u003cbr\u003e](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e) x_y(\u003cbr\u003e**",
+  "plain": "\n](https://x.org) x_y(\n**"
+ },
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": "]_\\1]_](https://x.org) a",
+  "out": "\\]_\\1\\]_\\](https://x.org) a",
+  "html": "]\u003cem\u003e\\1]\u003c/em\u003e](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e) a",
+  "plain": "]\\1]](https://x.org) a"
+ },
+ {
+  "in": "__*a b**",
+  "out": "\\_\\_\\*a b\\*\\*",
+  "html": "__*a b**",
+  "plain": "__*a b**"
+ },
+ {
+  "in": "](https://x.org)  ](https://x.org)   ***[[ 1",
+  "out": "\\](https://x.org)  \\](https://x.org)   \\*\\*\\*\\[\\[ 1",
+  "html": "](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)  ](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)   ***[[ 1",
+  "plain": "](https://x.org)  ](https://x.org)   ***[[ 1"
+ },
+ {
+  "in": "\r\n)[x_yé**\n a](javascript:x)`][",
+  "out": "\n)\\[x_yé\\*\\*\n a\\](javascript:x)\\`\\]\\[",
+  "html": "\u003cbr\u003e)[x_yé**\u003cbr\u003e a](javascript:x)`][",
+  "plain": "\n)[x_yé**\n a](javascript:x)`]["
+ },
+ {
+  "in": "[](https://x.org) b[\r\n",
+  "out": "\\[\\](https://x.org) b\\[\n",
+  "html": "[](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e) b[\u003cbr\u003e",
+  "plain": "[](https://x.org) b[\n"
+ },
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": "b",
+  "out": "b",
+  "html": "b",
+  "plain": "b"
+ },
+ {
+  "in": "\r\n](javascript:x)**b)*]",
+  "out": "\n\\](javascript:x)\\*\\*b)\\*\\]",
+  "html": "\u003cbr\u003e](javascript:x)**b)*]",
+  "plain": "\n](javascript:x)**b)*]"
+ },
+ {
+  "in": "_ ](https://x.org)1 _)x_y )",
+  "out": "\\_ \\](https://x.org)1 \\_)x_y )",
+  "html": "_ ](\u003ca href=\"https://x.org)1\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)1\u003c/a\u003e _)x_y )",
+  "plain": "_ ](https://x.org)1 _)x_y )"
+ },
+ {
+  "in": "a` b_1_ ",
+  "out": "a\\` b_1\\_ ",
+  "html": "a` b_1_ ",
+  "plain": "a` b_1_ "
+ },
+ {
+  "in": "\nx_y\\\nhttps://y.org/a]__)béa _`",
+  "out": "\nx_y\\\nhttps://y.org/a\\]\\_\\_)béa \\_\\`",
+  "html": "\u003cbr\u003ex_y\\\u003cbr\u003e\u003ca href=\"https://y.org/a]__)béa\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a]__)béa\u003c/a\u003e _`",
+  "plain": "\nx_y\\\nhttps://y.org/a]__)béa _`"
+ },
+ {
+  "in": "](javascript:x)",
+  "out": "\\](javascript:x)",
+  "html": "](javascript:x)",
+  "plain": "](javascript:x)"
+ },
+ {
+  "in": "](javascript:x)x_y_**] \r\n1(]_x_y**\\https://y.org/a",
+  "out": "\\](javascript:x)x_y\\_**\\] \n1(\\]\\_x_y**\\https://y.org/a",
+  "html": "](javascript:x)x_y_\u003cstrong\u003e] \u003cbr\u003e1(]_x_y\u003c/strong\u003e\\\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e",
+  "plain": "](javascript:x)x_y_] \n1(]_x_y\\https://y.org/a"
+ },
+ {
+  "in": "\\x_y [_\nx_yé*_a\\",
+  "out": "\\x_y \\[\\_\nx_yé\\*\\_a\\\\",
+  "html": "\\x_y [_\u003cbr\u003ex_yé*_a\\",
+  "plain": "\\x_y [_\nx_yé*_a\\"
+ },
+ {
+  "in": " ",
+  "out": " ",
+  "html": " ",
+  "plain": " "
+ },
+ {
+  "in": "https://y.org/a](https://x.org)**https://y.org/a**1\r\n)1a(](javascript:x)",
+  "out": "https://y.org/a\\](https://x.org)**https://y.org/a**1\n)1a(\\](javascript:x)",
+  "html": "\u003ca href=\"https://y.org/a](https://x.org)\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a](https://x.org)\u003c/a\u003e\u003cstrong\u003e\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e\u003c/strong\u003e1\u003cbr\u003e)1a(](javascript:x)",
+  "plain": "https://y.org/a](https://x.org)https://y.org/a1\n)1a(](javascript:x)"
+ },
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": "](https://x.org)  \\https://y.org/a(``a]b`]",
+  "out": "\\](https://x.org)  \\https://y.org/a(\\``a]b`\\]",
+  "html": "](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)  \\\u003ca href=\"https://y.org/a(`\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a(`\u003c/a\u003e\u003ccode\u003ea]b\u003c/code\u003e]",
+  "plain": "](https://x.org)  \\https://y.org/a(`a]b]"
+ },
+ {
+  "in": "\\ 1x_yx_y\\é\\`bhttps://y.org/a",
+  "out": "\\ 1x_yx_y\\é\\`bhttps://y.org/a",
+  "html": "\\ 1x_yx_y\\é`b\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e",
+  "plain": "\\ 1x_yx_y\\é`bhttps://y.org/a"
+ },
+ {
+  "in": "`[ x_y](javascript:x)\n*(\n\\bhttps://y.org/ab",
+  "out": "\\`\\[ x_y\\](javascript:x)\n\\*(\n\\bhttps://y.org/ab",
+  "html": "`[ x_y](javascript:x)\u003cbr\u003e*(\u003cbr\u003e\\b\u003ca href=\"https://y.org/ab\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/ab\u003c/a\u003e",
+  "plain": "`[ x_y](javascript:x)\n*(\n\\bhttps://y.org/ab"
+ },
+ {
+  "in": "é1b _)",
+  "out": "é1b \\_)",
+  "html": "é1b _)",
+  "plain": "é1b _)"
+ },
+ {
+  "in": "\\)](javascript:x)([",
+  "out": "\\)\\](javascript:x)(\\[",
+  "html": "\\)](javascript:x)([",
+  "plain": "\\)](javascript:x)(["
+ },
+ {
+  "in": "  ",
+  "out": "  ",
+  "html": "  ",
+  "plain": "  "
+ },
+ {
+  "in": "1b(](javascript:x)[ **\n([",
+  "out": "1b(\\](javascript:x)\\[ \\*\\*\n(\\[",
+  "html": "1b(](javascript:x)[ **\u003cbr\u003e([",
+  "plain": "1b(](javascript:x)[ **\n(["
+ },
+ {
+  "in": " ",
+  "out": " ",
+  "html": " ",
+  "plain": " "
+ },
+ {
+  "in": "**x_y  **",
+  "out": "\\*\\*x_y  \\*\\*",
+  "html": "**x_y  **",
+  "plain": "**x_y  **"
+ },
+ {
+  "in": "x_y",
+  "out": "x_y",
+  "html": "x_y",
+  "plain": "x_y"
+ },
+ {
+  "in": "\n",
+  "out": "\n",
+  "html": "\u003cbr\u003e",
+  "plain": "\n"
+ },
+ {
+  "in": "\r\n",
+  "out": "\n",
+  "html": "\u003cbr\u003e",
+  "plain": "\n"
+ },
+ {
+  "in": " *`é`[ 1 _",
+  "out": " \\*`é`\\[ 1 \\_",
+  "html": " *\u003ccode\u003eé\u003c/code\u003e[ 1 _",
+  "plain": " *é[ 1 _"
+ },
+ {
+  "in": "(\\)b\\](javascript:x) \\)",
+  "out": "(\\)b\\](javascript:x) \\)",
+  "html": "(\\)b](javascript:x) \\)",
+  "plain": "(\\)b](javascript:x) \\)"
+ },
+ {
+  "in": "[)1) a1](javascript:x)` 1))",
+  "out": "\\[)1) a1\\](javascript:x)\\` 1))",
+  "html": "[)1) a1](javascript:x)` 1))",
+  "plain": "[)1) a1](javascript:x)` 1))"
+ },
+ {
+  "in": " ",
+  "out": " ",
+  "html": " ",
+  "plain": " "
+ },
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": "`b\\`",
+  "out": "\\`b\\`",
+  "html": "`b`",
+  "plain": "`b`"
+ },
+ {
+  "in": "a))1**é11](https://x.org)https://y.org/a ",
+  "out": "a))1\\*\\*é11\\](https://x.org)https://y.org/a ",
+  "html": "a))1**é11](\u003ca href=\"https://x.org)https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)https://y.org/a\u003c/a\u003e ",
+  "plain": "a))1**é11](https://x.org)https://y.org/a "
+ },
+ {
+  "in": " 1_*https://y.org/a](javascript:x)1b__",
+  "out": " 1\\_\\*https://y.org/a\\](javascript:x)1b\\_\\_",
+  "html": " 1_*\u003ca href=\"https://y.org/a](javascript:x)1b__\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a](javascript:x)1b__\u003c/a\u003e",
+  "plain": " 1_*https://y.org/a](javascript:x)1b__"
+ },
+ {
+  "in": "a\na**`",
+  "out": "a\na\\*\\*\\`",
+  "html": "a\u003cbr\u003ea**`",
+  "plain": "a\na**`"
+ },
+ {
+  "in": "\r\n`*1",
+  "out": "\n\\`\\*1",
+  "html": "\u003cbr\u003e`*1",
+  "plain": "\n`*1"
+ },
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": "**b \\éx_y\na([x_y]\n",
+  "out": "\\*\\*b \\éx_y\na(\\[x_y\\]\n",
+  "html": "**b \\éx_y\u003cbr\u003ea([x_y]\u003cbr\u003e",
+  "plain": "**b \\éx_y\na([x_y]\n"
+ },
+ {
+  "in": "(",
+  "out": "(",
+  "html": "(",
+  "plain": "("
+ },
+ {
+  "in": "_a](https://x.org)**] é_ https://y.org/a",
+  "out": "_a\\](https://x.org)\\*\\*\\] é_ https://y.org/a",
+  "html": "\u003cem\u003ea](\u003ca href=\"https://x.org)**\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)**\u003c/a\u003e] é\u003c/em\u003e \u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e",
+  "plain": "a](https://x.org)**] é https://y.org/a"
+ },
+ {
+  "in": "_\\](javascript:x)_**\\\\é",
+  "out": "_\\](javascript:x)_\\*\\*\\é",
+  "html": "\u003cem\u003e](javascript:x)\u003c/em\u003e**\\é",
+  "plain": "](javascript:x)**\\é"
+ },
+ {
+  "in": "](https://x.org)\\x_y1",
+  "out": "\\](https://x.org)\\x_y1",
+  "html": "](\u003ca href=\"https://x.org)\\x_y1\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)\\x_y1\u003c/a\u003e",
+  "plain": "](https://x.org)\\x_y1"
+ },
+ {
+  "in": " ]_]**`_\r\né\\(\r\n",
+  "out": " \\]_\\]\\*\\*\\`_\né\\(\n",
+  "html": " ]\u003cem\u003e]**`\u003c/em\u003e\u003cbr\u003eé\\(\u003cbr\u003e",
+  "plain": " ]]**`\né\\(\n"
+ },
+ {
+  "in": " `*1x_yhttps://y.org/aé\n ](javascript:x)",
+  "out": " \\`\\*1x_yhttps://y.org/aé\n \\](javascript:x)",
+  "html": " `*1x_y\u003ca href=\"https://y.org/aé\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/aé\u003c/a\u003e\u003cbr\u003e ](javascript:x)",
+  "plain": " `*1x_yhttps://y.org/aé\n ](javascript:x)"
+ },
+ {
+  "in": "_\n\r\n`é](https://x.org)https://y.org/a",
+  "out": "\\_\n\n\\`é\\](https://x.org)https://y.org/a",
+  "html": "_\u003cbr\u003e\u003cbr\u003e`é](\u003ca href=\"https://x.org)https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)https://y.org/a\u003c/a\u003e",
+  "plain": "_\n\n`é](https://x.org)https://y.org/a"
+ },
+ {
+  "in": "https://y.org/a\n]",
+  "out": "https://y.org/a\n\\]",
+  "html": "\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e\u003cbr\u003e]",
+  "plain": "https://y.org/a\n]"
+ },
+ {
+  "in": "\\ **é",
+  "out": "\\ \\*\\*é",
+  "html": "\\ **é",
+  "plain": "\\ **é"
+ },
+ {
+  "in": "\\**()\r\n]\r\nb",
+  "out": "\\*\\*()\n\\]\nb",
+  "html": "**()\u003cbr\u003e]\u003cbr\u003eb",
+  "plain": "**()\n]\nb"
+ },
+ {
+  "in": "](javascript:x)",
+  "out": "\\](javascript:x)",
+  "html": "](javascript:x)",
+  "plain": "](javascript:x)"
+ },
+ {
+  "in": "**(_([ é(é\n",
+  "out": "\\*\\*(\\_(\\[ é(é\n",
+  "html": "**(_([ é(é\u003cbr\u003e",
+  "plain": "**(_([ é(é\n"
+ },
+ {
+  "in": "\r\n`https://y.org/a*] ",
+  "out": "\n\\`https://y.org/a\\*\\] ",
+  "html": "\u003cbr\u003e`\u003ca href=\"https://y.org/a*\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a*\u003c/a\u003e] ",
+  "plain": "\n`https://y.org/a*] "
+ },
+ {
+  "in": " (bhttps://y.org/a\r\nb\r\n))\\`",
+  "out": " (bhttps://y.org/a\nb\n))\\`",
+  "html": " (b\u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e\u003cbr\u003eb\u003cbr\u003e))`",
+  "plain": " (bhttps://y.org/a\nb\n))`"
+ },
+ {
+  "in": "\nx_y _bb_**](https://x.org)` ]\n]é",
+  "out": "\nx_y _bb_\\*\\*\\](https://x.org)\\` \\]\n\\]é",
+  "html": "\u003cbr\u003ex_y \u003cem\u003ebb\u003c/em\u003e**](\u003ca href=\"https://x.org)`\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)`\u003c/a\u003e ]\u003cbr\u003e]é",
+  "plain": "\nx_y bb**](https://x.org)` ]\n]é"
+ },
+ {
+  "in": " ](javascript:x)\r\n\\a](javascript:x)(  é(\\ ",
+  "out": " \\](javascript:x)\n\\a\\](javascript:x)(  é(\\ ",
+  "html": " ](javascript:x)\u003cbr\u003e\\a](javascript:x)(  é(\\ ",
+  "plain": " ](javascript:x)\n\\a](javascript:x)(  é(\\ "
+ },
+ {
+  "in": " )\né](https://x.org)\\(](https://x.org) é\r\n(",
+  "out": " )\né\\](https://x.org)\\(\\](https://x.org) é\n(",
+  "html": " )\u003cbr\u003eé](\u003ca href=\"https://x.org)\\(](https://x.org)\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)\\(](https://x.org)\u003c/a\u003e é\u003cbr\u003e(",
+  "plain": " )\né](https://x.org)\\(](https://x.org) é\n("
+ },
+ {
+  "in": "]](javascript:x)a x_y b](javascript:x) [\r\n",
+  "out": "\\]\\](javascript:x)a x_y b\\](javascript:x) \\[\n",
+  "html": "]](javascript:x)a x_y b](javascript:x) [\u003cbr\u003e",
+  "plain": "]](javascript:x)a x_y b](javascript:x) [\n"
+ },
+ {
+  "in": " b](javascript:x)(* \nbé ([)\r\n\\",
+  "out": " b\\](javascript:x)(\\* \nbé (\\[)\n\\\\",
+  "html": " b](javascript:x)(* \u003cbr\u003ebé ([)\u003cbr\u003e\\",
+  "plain": " b](javascript:x)(* \nbé ([)\n\\"
+ },
+ {
+  "in": "_\\]](https://x.org)",
+  "out": "\\_\\]\\](https://x.org)",
+  "html": "_]](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)",
+  "plain": "_]](https://x.org)"
+ },
+ {
+  "in": " ](https://x.org)()\n",
+  "out": " \\](https://x.org)()\n",
+  "html": " ](\u003ca href=\"https://x.org)(\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)(\u003c/a\u003e)\u003cbr\u003e",
+  "plain": " ](https://x.org)()\n"
+ },
+ {
+  "in": "é] _b)a[  ](https://x.org)**",
+  "out": "é\\] \\_b)a[  ](https://x.org)\\*\\*",
+  "html": "é] _b)a\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\"\u003e  \u003c/a\u003e**",
+  "plain": "é] _b)a  **"
+ },
+ {
+  "in": "ba)* \\x_y1\nbaé]",
+  "out": "ba)\\* \\x_y1\nbaé\\]",
+  "html": "ba)* \\x_y1\u003cbr\u003ebaé]",
+  "plain": "ba)* \\x_y1\nbaé]"
+ },
+ {
+  "in": "*é`1_ x_y(](javascript:x)é)b](https://x.org)\\[",
+  "out": "\\*é\\`1\\_ x_y(\\](javascript:x)é)b\\](https://x.org)\\[",
+  "html": "*é`1_ x_y(](javascript:x)é)b](\u003ca href=\"https://x.org)[\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)[\u003c/a\u003e",
+  "plain": "*é`1_ x_y(](javascript:x)é)b](https://x.org)["
+ },
+ {
+  "in": "](https://x.org)",
+  "out": "\\](https://x.org)",
+  "html": "](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)",
+  "plain": "](https://x.org)"
+ },
+ {
+  "in": "a 1\n\r\né `)[1",
+  "out": "a 1\n\né \\`)\\[1",
+  "html": "a 1\u003cbr\u003e\u003cbr\u003eé `)[1",
+  "plain": "a 1\n\né `)[1"
+ },
+ {
+  "in": "  b",
+  "out": "  b",
+  "html": "  b",
+  "plain": "  b"
+ },
+ {
+  "in": "x_y))[](https://x.org)*",
+  "out": "x_y))\\[\\](https://x.org)\\*",
+  "html": "x_y))[](\u003ca href=\"https://x.org)*\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)*\u003c/a\u003e",
+  "plain": "x_y))[](https://x.org)*"
+ },
+ {
+  "in": "a](javascript:x) bx_y] *](https://x.org)https://y.org/ax_y",
+  "out": "a\\](javascript:x) bx_y\\] \\*\\](https://x.org)https://y.org/ax_y",
+  "html": "a](javascript:x) bx_y] *](\u003ca href=\"https://x.org)https://y.org/ax_y\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)https://y.org/ax_y\u003c/a\u003e",
+  "plain": "a](javascript:x) bx_y] *](https://x.org)https://y.org/ax_y"
+ },
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": "bé](https://x.org)b]https://y.org/a \r\nx_y)\r\n[",
+  "out": "bé\\](https://x.org)b\\]https://y.org/a \nx_y)\n\\[",
+  "html": "bé](\u003ca href=\"https://x.org)b]https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)b]https://y.org/a\u003c/a\u003e \u003cbr\u003ex_y)\u003cbr\u003e[",
+  "plain": "bé](https://x.org)b]https://y.org/a \nx_y)\n["
+ },
+ {
+  "in": " x_y[) _]éaé é[a",
+  "out": " x_y\\[) \\_\\]éaé é\\[a",
+  "html": " x_y[) _]éaé é[a",
+  "plain": " x_y[) _]éaé é[a"
+ },
+ {
+  "in": "a\r\n_ b\\https://y.org/a_)**`][",
+  "out": "a\n\\_ b\\https://y.org/a\\_)\\*\\*\\`\\]\\[",
+  "html": "a\u003cbr\u003e_ b\\\u003ca href=\"https://y.org/a_)**`][\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a_)**`][\u003c/a\u003e",
+  "plain": "a\n_ b\\https://y.org/a_)**`]["
+ },
+ {
+  "in": "\\](https://x.org)** \\",
+  "out": "\\](https://x.org)\\*\\* \\\\",
+  "html": "](\u003ca href=\"https://x.org)**\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)**\u003c/a\u003e \\",
+  "plain": "](https://x.org)** \\"
+ },
+ {
+  "in": "\n)",
+  "out": "\n)",
+  "html": "\u003cbr\u003e)",
+  "plain": "\n)"
+ },
+ {
+  "in": "\r\n(x_y]`b1bba",
+  "out": "\n(x_y\\]\\`b1bba",
+  "html": "\u003cbr\u003e(x_y]`b1bba",
+  "plain": "\n(x_y]`b1bba"
+ },
+ {
+  "in": "\n",
+  "out": "\n",
+  "html": "\u003cbr\u003e",
+  "plain": "\n"
+ },
+ {
+  "in": " )",
+  "out": " )",
+  "html": " )",
+  "plain": " )"
+ },
+ {
+  "in": "https://y.org/a](https://x.org)\\*a` ](javascript:x)\\",
+  "out": "https://y.org/a\\](https://x.org)\\*a\\` \\](javascript:x)\\\\",
+  "html": "\u003ca href=\"https://y.org/a](https://x.org)*a`\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a](https://x.org)*a`\u003c/a\u003e ](javascript:x)\\",
+  "plain": "https://y.org/a](https://x.org)*a` ](javascript:x)\\"
+ },
+ {
+  "in": "](javascript:x) [ ]é`)](javascript:x) [  *",
+  "out": "\\](javascript:x) \\[ \\]é\\`)\\](javascript:x) \\[  \\*",
+  "html": "](javascript:x) [ ]é`)](javascript:x) [  *",
+  "plain": "](javascript:x) [ ]é`)](javascript:x) [  *"
+ },
+ {
+  "in": " 1](javascript:x)\n`(* ",
+  "out": " 1\\](javascript:x)\n\\`(\\* ",
+  "html": " 1](javascript:x)\u003cbr\u003e`(* ",
+  "plain": " 1](javascript:x)\n`(* "
+ },
+ {
+  "in": "](https://x.org)**\r\néé",
+  "out": "\\](https://x.org)\\*\\*\néé",
+  "html": "](\u003ca href=\"https://x.org)**\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)**\u003c/a\u003e\u003cbr\u003eéé",
+  "plain": "](https://x.org)**\néé"
+ },
+ {
+  "in": "\r\n1_*",
+  "out": "\n1\\_\\*",
+  "html": "\u003cbr\u003e1_*",
+  "plain": "\n1_*"
+ },
+ {
+  "in": "](javascript:x)](javascript:x)https://y.org/ax_y]",
+  "out": "\\](javascript:x)\\](javascript:x)https://y.org/ax_y\\]",
+  "html": "](javascript:x)](javascript:x)\u003ca href=\"https://y.org/ax_y\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/ax_y\u003c/a\u003e]",
+  "plain": "](javascript:x)](javascript:x)https://y.org/ax_y]"
+ },
+ {
+  "in": "b``x_y aé](javascript:x)é\r\n",
+  "out": "b\\`\\`x_y aé\\](javascript:x)é\n",
+  "html": "b``x_y aé](javascript:x)é\u003cbr\u003e",
+  "plain": "b``x_y aé](javascript:x)é\n"
+ },
+ {
+  "in": "https://y.org/ax_y b]a",
+  "out": "https://y.org/ax_y b\\]a",
+  "html": "\u003ca href=\"https://y.org/ax_y\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/ax_y\u003c/a\u003e b]a",
+  "plain": "https://y.org/ax_y b]a"
+ },
+ {
+  "in": "  https://y.org/a**\\1b](javascript:x)",
+  "out": "  https://y.org/a\\*\\*\\1b\\](javascript:x)",
+  "html": "  \u003ca href=\"https://y.org/a**\\1b](javascript:x)\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a**\\1b](javascript:x)\u003c/a\u003e",
+  "plain": "  https://y.org/a**\\1b](javascript:x)"
+ },
+ {
+  "in": "[`bx_y_*_ \r\n1",
+  "out": "\\[\\`bx_y\\_\\*\\_ \n1",
+  "html": "[`bx_y_*_ \u003cbr\u003e1",
+  "plain": "[`bx_y_*_ \n1"
+ },
+ {
+  "in": "]\\x_y\nx_y` ](javascript:x)[\\ https://y.org/a",
+  "out": "\\]\\x_y\nx_y\\` \\](javascript:x)\\[\\ https://y.org/a",
+  "html": "]\\x_y\u003cbr\u003ex_y` ](javascript:x)[\\ \u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e",
+  "plain": "]\\x_y\nx_y` ](javascript:x)[\\ https://y.org/a"
+ },
+ {
+  "in": ")(](javascript:x)*é",
+  "out": ")(\\](javascript:x)\\*é",
+  "html": ")(](javascript:x)*é",
+  "plain": ")(](javascript:x)*é"
+ },
+ {
+  "in": "\\\r\nbb ",
+  "out": "\\\nbb ",
+  "html": "\\\u003cbr\u003ebb ",
+  "plain": "\\\nbb "
+ },
+ {
+  "in": "(_*](javascript:x) b",
+  "out": "(\\_\\*\\](javascript:x) b",
+  "html": "(_*](javascript:x) b",
+  "plain": "(_*](javascript:x) b"
+ },
+ {
+  "in": "é\n \r\n https://y.org/a",
+  "out": "é\n \n https://y.org/a",
+  "html": "é\u003cbr\u003e \u003cbr\u003e \u003ca href=\"https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a\u003c/a\u003e",
+  "plain": "é\n \n https://y.org/a"
+ },
+ {
+  "in": "* 1]\r\n ",
+  "out": "\\* 1\\]\n ",
+  "html": "* 1]\u003cbr\u003e ",
+  "plain": "* 1]\n "
+ },
+ {
+  "in": "x_y\\1\r\n`",
+  "out": "x_y\\1\n\\`",
+  "html": "x_y\\1\u003cbr\u003e`",
+  "plain": "x_y\\1\n`"
+ },
+ {
+  "in": "](javascript:x)\r\n",
+  "out": "\\](javascript:x)\n",
+  "html": "](javascript:x)\u003cbr\u003e",
+  "plain": "](javascript:x)\n"
+ },
+ {
+  "in": "https://y.org/a`\r\nb](https://x.org)**\\\n*]b)]",
+  "out": "https://y.org/a\\`\nb\\](https://x.org)\\*\\*\\\n\\*\\]b)\\]",
+  "html": "\u003ca href=\"https://y.org/a`\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/a`\u003c/a\u003e\u003cbr\u003eb](\u003ca href=\"https://x.org)**\\\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)**\\\u003c/a\u003e\u003cbr\u003e*]b)]",
+  "plain": "https://y.org/a`\nb](https://x.org)**\\\n*]b)]"
+ },
+ {
+  "in": "x_y \n](javascript:x)a \n](https://x.org)",
+  "out": "x_y \n\\](javascript:x)a \n\\](https://x.org)",
+  "html": "x_y \u003cbr\u003e](javascript:x)a \u003cbr\u003e](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)",
+  "plain": "x_y \n](javascript:x)a \n](https://x.org)"
+ },
+ {
+  "in": "\\](https://x.org)https://y.org/ax_y](javascript:x)\\é[\\ *b",
+  "out": "\\](https://x.org)https://y.org/ax_y\\](javascript:x)\\é\\[\\ \\*b",
+  "html": "](\u003ca href=\"https://x.org)https://y.org/ax_y](javascript:x)\\é[\\\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)https://y.org/ax_y](javascript:x)\\é[\\\u003c/a\u003e *b",
+  "plain": "](https://x.org)https://y.org/ax_y](javascript:x)\\é[\\ *b"
+ },
+ {
+  "in": "https://y.org/aa_**_](javascript:x)1x_y",
+  "out": "https://y.org/aa\\_\\*\\*\\_\\](javascript:x)1x_y",
+  "html": "\u003ca href=\"https://y.org/aa_**_](javascript:x)1x_y\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/aa_**_](javascript:x)1x_y\u003c/a\u003e",
+  "plain": "https://y.org/aa_**_](javascript:x)1x_y"
+ },
+ {
+  "in": " a b*",
+  "out": " a b\\*",
+  "html": " a b*",
+  "plain": " a b*"
+ },
+ {
+  "in": " \\)x_y\n*\r\n",
+  "out": " \\)x_y\n\\*\n",
+  "html": " \\)x_y\u003cbr\u003e*\u003cbr\u003e",
+  "plain": " \\)x_y\n*\n"
+ },
+ {
+  "in": "* bb[ ",
+  "out": "\\* bb\\[ ",
+  "html": "* bb[ ",
+  "plain": "* bb[ "
+ },
+ {
+  "in": "\n ",
+  "out": "\n ",
+  "html": "\u003cbr\u003e ",
+  "plain": "\n "
+ },
+ {
+  "in": "](javascript:x)](https://x.org)](javascript:x)https://y.org/a\r\néé)_*  _",
+  "out": "\\](javascript:x)\\](https://x.org)\\](javascript:x)https://y.org/a\néé)\\_\\*  \\_",
+  "html": "](javascript:x)](\u003ca href=\"https://x.org)](javascript:x)https://y.org/a\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)](javascript:x)https://y.org/a\u003c/a\u003e\u003cbr\u003eéé)_*  _",
+  "plain": "](javascript:x)](https://x.org)](javascript:x)https://y.org/a\néé)_*  _"
+ },
+ {
+  "in": " \n",
+  "out": " \n",
+  "html": " \u003cbr\u003e",
+  "plain": " \n"
+ },
+ {
+  "in": "**https://y.org/ab ](javascript:x)_*\n a](javascript:x) *1a",
+  "out": "\\*\\*https://y.org/ab \\](javascript:x)\\_\\*\n a\\](javascript:x) \\*1a",
+  "html": "**\u003ca href=\"https://y.org/ab\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://y.org/ab\u003c/a\u003e ](javascript:x)_*\u003cbr\u003e a](javascript:x) *1a",
+  "plain": "**https://y.org/ab ](javascript:x)_*\n a](javascript:x) *1a"
+ },
+ {
+  "in": "\r\n(x_y)a*",
+  "out": "\n(x_y)a\\*",
+  "html": "\u003cbr\u003e(x_y)a*",
+  "plain": "\n(x_y)a*"
+ },
+ {
+  "in": "**)a",
+  "out": "\\*\\*)a",
+  "html": "**)a",
+  "plain": "**)a"
+ },
+ {
+  "in": "](https://x.org)é1](javascript:x)é",
+  "out": "\\](https://x.org)é1\\](javascript:x)é",
+  "html": "](\u003ca href=\"https://x.org)é1](javascript:x)é\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)é1](javascript:x)é\u003c/a\u003e",
+  "plain": "](https://x.org)é1](javascript:x)é"
+ },
+ {
+  "in": "]1x_y\\1**",
+  "out": "\\]1x_y\\1\\*\\*",
+  "html": "]1x_y\\1**",
+  "plain": "]1x_y\\1**"
+ },
+ {
+  "in": "__[(__ _)]",
+  "out": "\\_\\_\\[(\\_\\_ \\_)\\]",
+  "html": "__[(__ _)]",
+  "plain": "__[(__ _)]"
+ },
+ {
+  "in": "](https://x.org)](https://x.org) \n",
+  "out": "\\](https://x.org)\\](https://x.org) \n",
+  "html": "](\u003ca href=\"https://x.org)](https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org)](https://x.org\u003c/a\u003e) \u003cbr\u003e",
+  "plain": "](https://x.org)](https://x.org) \n"
+ },
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": "](https://x.org)\nx_y)x_y**",
+  "out": "\\](https://x.org)\nx_y)x_y\\*\\*",
+  "html": "](\u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\" data-auto\u003ehttps://x.org\u003c/a\u003e)\u003cbr\u003ex_y)x_y**",
+  "plain": "](https://x.org)\nx_y)x_y**"
+ },
+ {
+  "in": " [_https://y.org/a https://y.org/ahttps://y.org/a] )\n ](https://x.org)\r\n",
+  "out": " [\\_https://y.org/a https://y.org/ahttps://y.org/a\\] )\n ](https://x.org)\n",
+  "html": " \u003ca href=\"https://x.org\" rel=\"noopener nofollow\" target=\"_blank\"\u003e_https://y.org/a https://y.org/ahttps://y.org/a] )\u003cbr\u003e \u003c/a\u003e\u003cbr\u003e",
+  "plain": " _https://y.org/a https://y.org/ahttps://y.org/a] )\n \n"
+ },
+ {
+  "in": "a_é\r\n",
+  "out": "a_é\n",
+  "html": "a_é\u003cbr\u003e",
+  "plain": "a_é\n"
+ },
+ {
+  "in": "bé **\n ((\n\n _",
+  "out": "bé \\*\\*\n ((\n\n \\_",
+  "html": "bé **\u003cbr\u003e ((\u003cbr\u003e\u003cbr\u003e _",
+  "plain": "bé **\n ((\n\n _"
+ },
+ {
+  "in": " (x_y",
+  "out": " (x_y",
+  "html": " (x_y",
+  "plain": " (x_y"
+ },
+ {
+  "in": "",
+  "out": "",
+  "html": "",
+  "plain": ""
+ },
+ {
+  "in": "`\\",
+  "out": "\\`\\\\",
+  "html": "`\\",
+  "plain": "`\\"
+ }
+]

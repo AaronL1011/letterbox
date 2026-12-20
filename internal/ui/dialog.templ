@@ -1,0 +1,54 @@
+package ui
+
+// Dialog is a modal dialog built on <dialog>. Open it with an invoker button, no
+// script needed:
+//
+//	<button type="button" commandfor="rename" command="show-modal">Rename</button>
+//	@ui.Dialog("rename", "Rename", false) { …form… }
+//
+// It closes with Escape, a click outside, or its close button. A form inside with
+// data-close closes it once its action succeeds. Rendered with open (as a response
+// swapped into #dialogs, see Modal), it opens on arrival and removes itself when
+// closed.
+templ Dialog(id, title string, open bool) {
+	<dialog id={ id } class="dialog" aria-labelledby={ id + "-title" } closedby="any" data-open?={ open } data-remove?={ open }>
+		<header class="dialog-header cluster" data-justify="between">
+			<h2 id={ id + "-title" }>{ title }</h2>
+			<button type="button" class="btn ghost" commandfor={ id } command="close" aria-label={ t(ctx, msg.Close()) }>✕</button>
+		</header>
+		<div class="dialog-body stack">
+			{ children... }
+		</div>
+	</dialog>
+}
+
+// Modal shows children over the current page when requested by htmx, and as a page
+// of its own otherwise (no JavaScript, a new tab, a shared link). Link to it with
+// OpenModal, and render it with the request's kind:
+//
+//	<a { ui.OpenModal("/notes/42/history")... }>History</a>
+//
+//	templ historyModal(asDialog bool, entries []entry) {
+//	    @ui.Modal(asDialog, "history", "History") { @History(entries) }
+//	}
+//	httpx.Render(w, r, http.StatusOK, historyModal(httpx.IsHTMX(r), entries))
+templ Modal(asDialog bool, id, title string) {
+	if asDialog {
+		@Dialog(id, title, true) {
+			{ children... }
+		}
+	} else {
+		@Shell(title) {
+			<section class="narrow stack" data-gap="m">
+				<h1>{ title }</h1>
+				{ children... }
+			</section>
+		}
+	}
+}
+
+// OpenModal makes a link open its target as a Modal (see above). Without
+// JavaScript it's a plain link to the page.
+func OpenModal(href string) templ.Attributes {
+	return templ.Attributes{"href": templ.SafeURL(href), "hx-get": href, "hx-target": "#dialogs", "hx-swap": "innerHTML"}
+}

@@ -1,0 +1,16 @@
+-- name: List[[.Types]] :many
+SELECT id, title, version FROM [[.Table]] WHERE tenant = ? ORDER BY id;
+
+-- name: Get[[.Type]] :one
+SELECT id, title, version FROM [[.Table]] WHERE tenant = ? AND id = ?;
+
+-- name: Insert[[.Type]] :exec
+INSERT INTO [[.Table]] (tenant, id, title, version, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?);
+
+-- name: Rename[[.Type]] :exec
+UPDATE [[.Table]] SET title = ?, version = ?, updated_at = ?
+WHERE tenant = ? AND id = ?;
+
+-- name: Delete[[.Type]] :exec
+DELETE FROM [[.Table]] WHERE tenant = ? AND id = ?;

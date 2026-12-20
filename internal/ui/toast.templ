@@ -1,0 +1,57 @@
+package ui
+
+import "github.com/aaronl1011/letterbox/internal/platform/httpx"
+
+// Toasts is the shell's toast region. It shows a flash message left by a plain form
+// post (no JavaScript); with JavaScript, <toast-stack> also times toasts out and
+// keeps them above dialogs.
+templ Toasts() {
+	<toast-stack id="toasts" class="toasts" aria-live="polite">
+		if f, ok := httpx.FlashFrom(ctx); ok {
+			@Toast(f.Kind, f.Text)
+		}
+	</toast-stack>
+}
+
+// Toast is one message. kind is success, info or error.
+templ Toast(kind, text string) {
+	@toastFrame(kind) {
+		<p>{ text }</p>
+	}
+}
+
+// ToastPartial delivers a toast from a response or a stream event:
+//
+//	stream.On(h, ch, func(ctx context.Context, e catalog.Event[MemberJoined]) templ.Component {
+//	    return ui.ToastPartial("info", e.Data.Name+" joined")
+//	})
+templ ToastPartial(kind, text string) {
+	<hx-partial hx-target="#toasts" hx-swap="beforeend">
+		@Toast(kind, text)
+	</hx-partial>
+}
+
+// ToastWith is a toast with markup of its own, such as a message and an Undo
+// button (an ActionForm). Deliver it in an <hx-partial hx-target="#toasts"
+// hx-swap="beforeend">, as ToastPartial does.
+templ ToastWith(kind string) {
+	@toastFrame(kind) {
+		{ children... }
+	}
+}
+
+templ toastFrame(kind string) {
+	<div class="toast" data-kind={ kind } role={ toastRole(kind) }>
+		<div class="toast-body">
+			{ children... }
+		</div>
+		<button type="button" class="toast-close" data-dismiss aria-label={ t(ctx, msg.Dismiss()) }>✕</button>
+	</div>
+}
+
+func toastRole(kind string) string {
+	if kind == "error" {
+		return "alert"
+	}
+	return "status"
+}

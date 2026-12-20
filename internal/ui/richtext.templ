@@ -1,0 +1,30 @@
+package ui
+
+import "github.com/aaronl1011/letterbox/internal/platform/richtext"
+
+// RichText is a field for formatted text, a <rich-text> (web/components/rich-text.ts)
+// that posts value, in richtext's stored form, under name. It shows formatted before
+// its script loads. attrs go on it: aria-label (it needs one), data-placeholder,
+// data-bind, class.
+//
+// Without JS it's a textarea of the stored form, shown by @media (scripting: none),
+// and the page needs a Save button then. (Not a <noscript>: htmx parses swapped
+// HTML with scripting off, so one would come alive.)
+templ RichText(name, value string, attrs templ.Attributes) {
+	<rich-text name={ name } value={ richtext.Parse(value) } { attrs... }>
+		<textarea class="input" name={ name } aria-label={ label(attrs) } rows="3">{ richtext.Parse(value) }</textarea>
+		<span>
+			@RichHTML(value)
+		</span>
+	</rich-text>
+}
+
+// RichHTML shows rich text that isn't edited.
+templ RichHTML(value string) {
+	@templ.Raw(richtext.HTML(value))
+}
+
+func label(attrs templ.Attributes) string {
+	s, _ := attrs["aria-label"].(string)
+	return s
+}

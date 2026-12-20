@@ -1,0 +1,30 @@
+*, *::before, *::after { box-sizing: border-box; }
+
+* { margin: 0; }
+
+html {
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  interpolate-size: allow-keywords; /* animate to height: auto */
+}
+
+body { min-block-size: 100dvh; -webkit-font-smoothing: antialiased; }
+
+img, picture, video, canvas, svg { display: block; max-inline-size: 100%; }
+
+input, button, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
+
+button { cursor: pointer; }
+
+/* role="list" marks a list that's a layout, not prose (and keeps Safari announcing it). */
+ul[role="list"], ol[role="list"] { list-style: none; padding: 0; }
+
+p, h1, h2, h3, h4, h5, h6, li, figcaption { overflow-wrap: break-word; }
+
+h1, h2, h3, h4 { text-wrap: balance; }
+
+p, li, figcaption { text-wrap: pretty; }
+
+:target { scroll-margin-block: 5ex; }
+
+[hidden]:not([hidden="until-found"]) { display: none !important; }

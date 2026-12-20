@@ -1,0 +1,63 @@
+package home
+
+import (
+	"time"
+
+	"github.com/aaronl1011/letterbox/internal/ui"
+)
+
+type layer struct{ name, role string }
+
+var layers = []layer{
+	{"Go", "One static binary. stdlib routing, slog, graceful shutdown."},
+	{"templ", "Type-checked HTML components compiled to Go."},
+	{"htmx 4", "Hypermedia over fetch: morphing swaps, SSE streaming."},
+	{"Web Components", "Vanilla custom elements where interaction demands it."},
+	{"NATS JetStream", "Embedded event log: the source of truth, ready to cluster."},
+	{"SQLite", "Per-node projections. Fast, local, plain SQL."},
+}
+
+templ Index() {
+	@ui.Shell(ui.BrandFrom(ctx).Name) {
+		<section class="stack" data-gap="l">
+			<p class="eyebrow">Hypermedia · Typed events · Offline-tolerant</p>
+			<h1>A web stack with nothing to remove.</h1>
+			<p class="lede prose">
+				Server-rendered HTML, streamed over plain HTTP. Every message is a well-known Go struct.
+				JavaScript only where it earns its bytes.
+			</p>
+			<div class="cluster">
+				<button class="btn primary" hx-get="/ping" hx-target="#pong" hx-swap="innerHTML">
+					Ping the server
+				</button>
+				<output id="pong" class="flash" aria-live="polite"></output>
+				// The example module's page. Remove this link if you delete the module.
+				<a class="btn ghost" href="/example">Live example →</a>
+			</div>
+		</section>
+		<hr class="divider"/>
+		<section class="grid" aria-label="Stack">
+			for _, l := range layers {
+				<article class="card stack" data-gap="2xs">
+					<h3>{ l.name }</h3>
+					<p class="muted">{ l.role }</p>
+				</article>
+			}
+		</section>
+	}
+}
+
+templ Pong(at time.Time) {
+	pong · { at.Format("15:04:05.000") }
+}
+
+templ NotFound(path string) {
+	@ui.Shell("Not found") {
+		<section class="stack prose">
+			<p class="eyebrow">404</p>
+			<h1>Nothing here.</h1>
+			<p class="lede"><code>{ path }</code> doesn’t exist.</p>
+			<p><a class="btn" href="/">Go home</a></p>
+		</section>
+	}
+}

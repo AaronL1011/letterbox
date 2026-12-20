@@ -1,0 +1,33 @@
+version: "2"
+run:
+  timeout: 5m
+  build-tags: [e2e]
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - errorlint
+    - gocritic
+    - misspell
+    - nilerr
+    - noctx
+    - revive
+    - unconvert
+    - usestdlibvars
+    - copyloopvar
+  settings:
+    revive:
+      rules:
+        - name: exported
+          disabled: true
+  exclusions:
+    generated: strict
+    paths:
+      - ".*_templ\\.go$"
+    rules:
+      - path: "_test\\.go$"
+        linters: [noctx, bodyclose]
+      - path: "cmd/(budget|dev)/"
+        linters: [noctx]
+formatters:
+  enable: [gofmt]

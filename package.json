@@ -1,0 +1,10 @@
+{
+  "name": "bootstrap-template-checks",
+  "private": true,
+  "description": "Check-only tooling (TypeScript 7 type-checking, Biome). Not needed to build or run the app.",
+  "type": "module",
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "typescript": "7.0.2"
+  }
+}

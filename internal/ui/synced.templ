@@ -1,0 +1,33 @@
+package ui
+
+// Synced collections (web/lib/offline.ts). Actions declared with catalog.Offline
+// apply in the page at once, queue while offline, and are reconciled with the
+// stream. The markup says where and how:
+//
+//	<ul id="notes" data-collection="notes" data-order="rank">   the items, in server order
+//	  <li data-id="…" data-title="…" data-done="false" data-rank="…">
+//	    <input name="title" value="…" data-bind="value:title"/>
+//	    <button name="done" value="true" data-bind="value:!done aria-pressed:done">…</button>
+//	  </li>
+//	</ul>
+//	@ui.Prototype("notes") { @Row(store.Note{ID: ui.ProtoID}) }
+//
+//   - Each item has data-id, and a data-<field> attribute for every field an
+//     offline action can set. Those attributes are the item's server state.
+//   - data-bind maps fields onto the item's markup: "target:field" pairs, where the
+//     target is value, checked, text or an attribute name, and !field negates a
+//     boolean. data-bind="title" is short for text:title (value:title on inputs).
+//   - data-order names the field the server sorts by (then data-id), so pending
+//     moves can be undone.
+//   - The prototype is one item rendered with ProtoID, cloned for new items.
+//   - A collection shown in groups (lists under their areas) has one root per
+//     group, each with data-group="field=value": a new item goes into the root
+//     whose value its field has (a root without data-group takes any). Changes
+//     and moves apply in whichever root holds the item; moves stay within it.
+
+// Prototype renders the template new items of collection are cloned from.
+templ Prototype(collection string) {
+	<template data-prototype={ collection } data-proto-id={ ProtoID.String() }>
+		{ children... }
+	</template>
+}

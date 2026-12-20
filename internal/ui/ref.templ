@@ -1,0 +1,44 @@
+package ui
+
+import (
+	"strings"
+	"unicode"
+)
+
+// Live references: a thing's name shown somewhere other than its own page (a
+// list's name on a row, a note's title in a link) that stays right when it's
+// renamed, without re-rendering whatever shows it.
+//
+//	@ui.Ref("list", l.ID.String(), l.Title)
+//
+// and, on a channel the pages showing it subscribe to, one partial per rename:
+//
+//	stream.On(k.Stream, "lists", func(ctx context.Context, e catalog.Event[ListRenamed]) templ.Component {
+//	    return ui.Renamed("list", e.Data.ListID.String(), e.Data.Title)
+//	})
+//
+// The partial targets every reference to it at once (htmx swaps a partial into
+// every element its selector matches), and replaces their text. No client code.
+
+// Ref is a reference to kind's thing id, showing its name.
+templ Ref(kind, id, name string) {
+	<span data-ref={ refKey(kind, id) }>{ name }</span>
+}
+
+// Renamed is the partial that renames every reference to kind's thing id on a page.
+templ Renamed(kind, id, name string) {
+	<hx-partial hx-target={ `[data-ref="` + refKey(kind, id) + `"]` } hx-swap="textContent">{ name }</hx-partial>
+}
+
+// refKey is "kind:id", kept to characters that need no escaping in a selector.
+func refKey(kind, id string) string {
+	safe := func(s string) string {
+		return strings.Map(func(r rune) rune {
+			if r == '-' || r == '_' || r == '.' || unicode.IsLetter(r) || unicode.IsDigit(r) {
+				return r
+			}
+			return -1
+		}, s)
+	}
+	return safe(kind) + ":" + safe(id)
+}

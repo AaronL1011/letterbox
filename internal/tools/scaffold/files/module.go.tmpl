@@ -1,0 +1,94 @@
+// Package [[.Name]] keeps a live, shared list of [[.Plural]] per workspace. It was made
+// by `make new name=[[.Name]]`: rename, reshape and extend it freely.
+//
+// Each change is an action (catalog.go), decided by a handler (handle.go), stored
+// as an event, projected into SQLite (project.go, queries.sql) and streamed to
+// every open page (live, below). Delete the folder, its sqlc.yaml entry and its
+// line in internal/app/app.go to remove it.
+package [[.Name]]
+
+import (
+	"context"
+	"database/sql"
+	"embed"
+	"io/fs"
+	"net/http"
+
+	"github.com/a-h/templ"
+
+	"[[.Module]]/internal/app/[[.Name]]/store"
+	"[[.Module]]/internal/platform/catalog"
+	"[[.Module]]/internal/platform/httpx"
+	"[[.Module]]/internal/platform/identity"
+	"[[.Module]]/internal/platform/kernel"
+	"[[.Module]]/internal/platform/projection"
+	"[[.Module]]/internal/platform/stream"
+	"[[.Module]]/internal/ui"
+)
+
+// Path is the module's page.
+const Path = "/[[.Name]]"
+
+//go:embed migrations/*.sql
+var migrations embed.FS
+
+// Module wires [[.Name]] into the kernel.
+func Module() kernel.Module {
+	return kernel.ModuleFunc{ID: "[[.Name]]", Fn: func(k *kernel.Kernel) error {
+		sub, _ := fs.Sub(migrations, "migrations")
+		k.DB.Migrations("[[.Name]]", sub)
+
+		reads := store.New(k.DB.R)
+		register(k.Catalog, &handlers{q: reads})
+		project(k.Projector)
+		live(k.Stream, reads)
+
+		k.Handle("GET "+Path, k.RequireMember(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { page(w, r, k) })))
+		k.AddCommand(ui.Command{Label: "[[.Title]]", Href: Path, Group: "Go to"})
+		return nil
+	}}
+}
+
+func page(w http.ResponseWriter, r *http.Request, k *kernel.Kernel) {
+	who, _ := identity.From(r.Context())
+	var rows []store.List[[.Types]]Row
+	var cursor uint64
+	// One snapshot gives both the rows and the log position they reflect, so the
+	// page's stream resumes exactly after it.
+	err := k.DB.Read(r.Context(), func(tx *sql.Tx) error {
+		var err error
+		if rows, err = store.New(tx).List[[.Types]](r.Context(), who.Tenant); err != nil {
+			return err
+		}
+		cursor, err = projection.Cursor(r.Context(), tx)
+		return err
+	})
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	httpx.Render(w, r, http.StatusOK, Page(rows, cursor))
+}
+
+// live turns events into stream partials. Rows are read back from the projection
+// (committed by the time the hub renders), so every partial shows current state.
+func live(h *stream.Hub, q *store.Queries) {
+	row := func(ctx context.Context, m catalog.Meta, view func(store.List[[.Types]]Row) templ.Component) templ.Component {
+		x, err := q.Get[[.Type]](ctx, store.Get[[.Type]]Params{Tenant: m.Tenant, ID: m.Aggregate})
+		if err != nil {
+			return nil // deleted since: a later event says so
+		}
+		return view(store.List[[.Types]]Row(x))
+	}
+	stream.On(h, Channel, func(ctx context.Context, e catalog.Event[ [[.Type]]Created]) templ.Component {
+		return row(ctx, e.Meta, appended)
+	})
+	stream.On(h, Channel, func(ctx context.Context, e catalog.Event[ [[.Type]]Renamed]) templ.Component {
+		return row(ctx, e.Meta, morphed)
+	})
+	stream.On(h, Channel, func(_ context.Context, e catalog.Event[ [[.Type]]Deleted]) templ.Component {
+		return removed(e.Data.[[.Type]]ID.String())
+	})
+}
+
+func rowID(id string) string { return "[[.Item]]-" + id }

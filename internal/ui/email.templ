@@ -1,0 +1,57 @@
+package ui
+
+import "github.com/aaronl1011/letterbox/internal/platform/i18n"
+
+// EmailParts are an email's HTML part besides its body (Email's children, as
+// paragraphs): an optional heading, the action as a button, and small print.
+type EmailParts struct {
+	Heading templ.Component // optional
+	Action  templ.Component // the button's label; shown when Link is set
+	Link    string
+	Note    templ.Component // optional
+}
+
+// Email is an HTML email in the brand's look (Brand.Email): the app's name at the
+// top, then the heading, the children, the button and the note. Styles are
+// inline and the layout is tables, because that's what mail clients read. The
+// plain-text part is the caller's, and is always sent too.
+templ Email(b Brand, e EmailParts) {
+	{{ s := b.withDefaults().Email }}
+	<!DOCTYPE html>
+	<html lang={ i18n.From(ctx).String() }>
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width"/>
+			<meta name="color-scheme" content="light"/>
+		</head>
+		<body style={ "margin:0;padding:0;background:" + s.Background }>
+			<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style={ "background:" + s.Background }>
+				<tr>
+					<td align="center" style="padding:32px 16px">
+						<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style={ "max-width:560px;text-align:left;font-family:" + s.Body + ";font-size:16px;line-height:1.5;color:" + s.Text }>
+							<tr><td style={ "padding-bottom:24px;font-family:" + s.Heading + ";font-size:20px;font-weight:bold;color:" + s.Accent }>{ b.withDefaults().Name }</td></tr>
+							if e.Heading != nil {
+								<tr><td style={ "padding-bottom:12px;font-family:" + s.Heading + ";font-size:24px;line-height:1.25" }>@e.Heading</td></tr>
+							}
+							<tr>
+								<td>
+									{ children... }
+								</td>
+							</tr>
+							if e.Link != "" && e.Action != nil {
+								<tr>
+									<td style="padding:12px 0 16px">
+										<a href={ templ.SafeURL(e.Link) } style={ "display:inline-block;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600;background:" + s.Button + ";color:" + s.ButtonText }>@e.Action</a>
+									</td>
+								</tr>
+							}
+							if e.Note != nil {
+								<tr><td style={ "font-size:14px;color:" + s.Muted }>@e.Note</td></tr>
+							}
+						</table>
+					</td>
+				</tr>
+			</table>
+		</body>
+	</html>
+}

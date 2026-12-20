@@ -1,0 +1,49 @@
+package ui
+
+import "github.com/aaronl1011/letterbox/internal/platform/catalog"
+
+// ActionError is what htmx gets when an action fails: an error toast. Field errors
+// are also listed (data-field), and the client moves them onto the form's inputs.
+templ ActionError(e *catalog.Error) {
+	<hx-partial hx-target="#toasts" hx-swap="beforeend">
+		@toastFrame("error") {
+			@errorDetails(e)
+		}
+	</hx-partial>
+}
+
+// ActionSuccess is what htmx gets when an action declared with catalog.Success
+// commits.
+templ ActionSuccess(msg string) {
+	@ToastPartial("success", msg)
+}
+
+// ActionErrorPage is the no-JavaScript fallback for a failed form post.
+templ ActionErrorPage(e *catalog.Error, back string) {
+	@Shell(t(ctx, msg.ErrorTitle())) {
+		<section class="stack prose">
+			<p class="eyebrow">{ string(e.Code) }</p>
+			<h1>@msg.ErrorHeading()</h1>
+			<div class="alert" role="alert" data-code={ string(e.Code) }>
+				@errorDetails(e)
+			</div>
+			<p class="cluster">
+				<a class="btn" href={ templ.SafeURL(back) }>@msg.GoBack()</a>
+				if e.Code == "unauthorized" && SignInURL(ctx, back) != "" {
+					<a class="btn primary" href={ templ.SafeURL(SignInURL(ctx, back)) }>@msg.SignIn()</a>
+				}
+			</p>
+		</section>
+	}
+}
+
+templ errorDetails(e *catalog.Error) {
+	<p data-code={ string(e.Code) }>{ e.Message }</p>
+	if len(e.Fields) > 0 {
+		<ul>
+			for _, f := range sortedFields(e.Fields) {
+				<li data-field={ f.Name } data-msg={ f.Msg }><strong>{ f.Name }</strong> { f.Msg }</li>
+			}
+		</ul>
+	}
+}

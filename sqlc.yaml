@@ -1,0 +1,50 @@
+# Typed SQL: one entry per module. `make gen` regenerates each store/ package.
+version: "2"
+sql:
+  - engine: sqlite
+    schema: internal/app/example/migrations
+    queries: internal/app/example/queries.sql
+    gen:
+      go:
+        package: store
+        out: internal/app/example/store
+        emit_empty_slices: true
+        overrides:
+          - column: example_notes.id
+            go_type: github.com/aaronl1011/letterbox/internal/platform/id.ID
+          - column: example_notes.done
+            go_type: bool
+  - engine: sqlite
+    schema: internal/modules/auth/migrations
+    queries: internal/modules/auth/queries.sql
+    gen:
+      go:
+        package: store
+        out: internal/modules/auth/store
+        emit_empty_slices: true
+        overrides:
+          - column: auth_users.id
+            go_type: github.com/aaronl1011/letterbox/internal/platform/id.ID
+          - column: auth_passkeys.user_id
+            go_type: github.com/aaronl1011/letterbox/internal/platform/id.ID
+  - engine: sqlite
+    schema: internal/modules/tenancy/migrations
+    queries: internal/modules/tenancy/queries.sql
+    gen:
+      go:
+        package: store
+        out: internal/modules/tenancy/store
+        emit_empty_slices: true
+        overrides:
+          - column: tenancy_tenants.id
+            go_type: github.com/aaronl1011/letterbox/internal/platform/id.ID
+          - column: tenancy_members.tenant_id
+            go_type: github.com/aaronl1011/letterbox/internal/platform/id.ID
+          - column: tenancy_invites.id
+            go_type: github.com/aaronl1011/letterbox/internal/platform/id.ID
+          - column: tenancy_invites.tenant_id
+            go_type: github.com/aaronl1011/letterbox/internal/platform/id.ID
+          - column: tenancy_members.role
+            go_type: github.com/aaronl1011/letterbox/internal/platform/identity.Role
+          - column: tenancy_invites.role
+            go_type: github.com/aaronl1011/letterbox/internal/platform/identity.Role

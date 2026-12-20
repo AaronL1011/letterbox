@@ -1,0 +1,594 @@
+package sender
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/aaronl1011/letterbox/internal/mail/accounts"
+	"github.com/aaronl1011/letterbox/internal/mail/addresses"
+	"github.com/aaronl1011/letterbox/internal/mail/live"
+	"github.com/aaronl1011/letterbox/internal/mail/mimeparse"
+	"github.com/aaronl1011/letterbox/internal/mail/storage"
+)
+
+const DefaultUndoWindow = 7 * time.Second
+
+// SendInput carries the form fields submitted from Compose or Inline Reply.
+type SendInput struct {
+	DraftID       string
+	AccountID     string
+	FromAddress   string
+	ToRaw         string
+	CcRaw         string
+	BccRaw        string
+	Subject       string
+	BodyText      string
+	ReplyToMsgID  string
+	InReplyTo     string
+	ReferencesHdr string
+}
+
+// SendableOption describes one authorized sending address or wildcard pattern for the UI.
+type SendableOption struct {
+	Address      string // concrete email or wildcard pattern (*@domain)
+	AccountID    string
+	Label        string
+	IsWildcard   bool
+	SendPolicy   string
+	PrimaryEmail string
+}
+
+// Manager coordinates durable draft→outbound queueing, undo-send cancellation,
+// SMTP submission, and Sent IMAP APPEND.
+type Manager struct {
+	Store      *storage.Store
+	Accounts   *accounts.Store
+	Addresses  *addresses.Store
+	Live       *live.Broker
+	Transport  Transport
+	UndoWindow time.Duration
+	OnSent     func(ownerID, accountID string)
+	Log        *slog.Logger
+
+	mu     sync.Mutex
+	wakeCh chan struct{}
+	cancel context.CancelFunc
+	wg     sync.WaitGroup
+}
+
+// NewManager creates a Manager with LiveTransport and DefaultUndoWindow.
+func NewManager(st *storage.Store, accts *accounts.Store, addrs *addresses.Store, broker *live.Broker, log *slog.Logger) *Manager {
+	if log == nil {
+		log = slog.Default()
+	}
+	return &Manager{
+		Store:      st,
+		Accounts:   accts,
+		Addresses:  addrs,
+		Live:       broker,
+		Transport:  LiveTransport{},
+		UndoWindow: DefaultUndoWindow,
+		Log:        log,
+		wakeCh:     make(chan struct{}, 1),
+	}
+}
+
+// SetTransport safely updates the SMTP/APPEND transport and undo-send window (used by tests).
+func (m *Manager) SetTransport(tr Transport, undoWindow time.Duration) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if tr != nil {
+		m.Transport = tr
+	}
+	m.UndoWindow = undoWindow
+}
+
+func (m *Manager) getTransport() Transport {
+	m.mu.Lock()
+	tr := m.Transport
+	m.mu.Unlock()
+	if tr == nil {
+		return LiveTransport{}
+	}
+	return tr
+}
+
+func (m *Manager) getUndoWindow() time.Duration {
+	m.mu.Lock()
+	w := m.UndoWindow
+	m.mu.Unlock()
+	if w < 0 {
+		return 0
+	}
+	return w
+}
+
+// Start launches the supervised background outbound worker.
+func (m *Manager) Start(ctx context.Context) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.cancel != nil {
+		return
+	}
+	runCtx, cancel := context.WithCancel(ctx)
+	m.cancel = cancel
+	m.wg.Add(1)
+	go func() {
+		defer m.wg.Done()
+		m.runLoop(runCtx)
+	}()
+}
+
+// Stop stops the outbound worker and waits for any in-flight step to exit cleanly.
+func (m *Manager) Stop() {
+	m.mu.Lock()
+	cancel := m.cancel
+	m.cancel = nil
+	m.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+	m.wg.Wait()
+}
+
+func (m *Manager) wake() {
+	select {
+	case m.wakeCh <- struct{}{}:
+	default:
+	}
+}
+
+func (m *Manager) runLoop(ctx context.Context) {
+	ticker := time.NewTicker(1 * time.Second)
+	defer ticker.Stop()
+	for {
+		for {
+			didWork, err := m.ProcessDueOnce(ctx)
+			if err != nil && ctx.Err() == nil {
+				m.Log.Error("outbound worker error", "err", err)
+			}
+			if !didWork || ctx.Err() != nil {
+				break
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-m.wakeCh:
+		case <-ticker.C:
+		}
+	}
+}
+
+// ListSendableOptions returns all authorized sending addresses and wildcard patterns for ownerID.
+func (m *Manager) ListSendableOptions(ctx context.Context, ownerID string) ([]SendableOption, error) {
+	accts, err := m.Accounts.List(ctx, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	rules, err := m.Addresses.ListRules(ctx, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	byAcct := make(map[string]accounts.Account, len(accts))
+	for _, a := range accts {
+		byAcct[a.ID] = a
+	}
+
+	seen := make(map[string]struct{})
+	var out []SendableOption
+	// First list every connected mailbox primary email.
+	for _, a := range accts {
+		addr := strings.ToLower(strings.TrimSpace(a.PrimaryEmail))
+		if addr == "" {
+			continue
+		}
+		seen[addr] = struct{}{}
+		out = append(out, SendableOption{
+			Address:      addr,
+			AccountID:    a.ID,
+			Label:        addr,
+			SendPolicy:   addresses.SendViaMailbox,
+			PrimaryEmail: addr,
+		})
+	}
+	// Then list every enabled alias / wildcard rule.
+	for _, r := range rules {
+		if r.SendPolicy == addresses.SendDisabled {
+			continue
+		}
+		acct, ok := byAcct[r.AccountID]
+		if !ok {
+			continue
+		}
+		pat := strings.ToLower(strings.TrimSpace(r.Pattern))
+		if _, exists := seen[pat]; exists {
+			continue
+		}
+		seen[pat] = struct{}{}
+		label := pat
+		if r.FriendlyName != "" && !strings.EqualFold(r.FriendlyName, pat) {
+			label = fmt.Sprintf("%s (%s)", pat, r.FriendlyName)
+		}
+		out = append(out, SendableOption{
+			Address:      pat,
+			AccountID:    r.AccountID,
+			Label:        label,
+			IsWildcard:   r.MatchKind == addresses.MatchWildcardDomain,
+			SendPolicy:   r.SendPolicy,
+			PrimaryEmail: acct.PrimaryEmail,
+		})
+	}
+	return out, nil
+}
+
+// AuthorizeSender validates that fromAddr is explicitly authorized to send on one of ownerID's accounts.
+// Never silently falls back to another From address.
+func (m *Manager) AuthorizeSender(ctx context.Context, ownerID, preferredAccountID, fromAddr string) (accounts.Account, addresses.Rule, error) {
+	addr := strings.ToLower(strings.TrimSpace(fromAddr))
+	if addr == "" || !strings.Contains(addr, "@") || strings.ContainsAny(addr, " <>\r\n") {
+		return accounts.Account{}, addresses.Rule{}, errors.New("enter a valid From email address")
+	}
+	accts, err := m.Accounts.List(ctx, ownerID)
+	if err != nil {
+		return accounts.Account{}, addresses.Rule{}, err
+	}
+	if len(accts) == 0 {
+		return accounts.Account{}, addresses.Rule{}, errors.New("no connected mailbox available to send mail")
+	}
+
+	// Order accounts so preferredAccountID is checked first when provided.
+	ordered := make([]accounts.Account, 0, len(accts))
+	if preferredAccountID != "" {
+		for _, a := range accts {
+			if a.ID == preferredAccountID {
+				ordered = append(ordered, a)
+			}
+		}
+	}
+	for _, a := range accts {
+		if a.ID != preferredAccountID {
+			ordered = append(ordered, a)
+		}
+	}
+
+	allRules, err := m.Addresses.ListRules(ctx, ownerID)
+	if err != nil {
+		return accounts.Account{}, addresses.Rule{}, err
+	}
+
+	var receiveOnlyErr error
+	for _, a := range ordered {
+		if strings.EqualFold(a.PrimaryEmail, addr) {
+			return a, addresses.Rule{AccountID: a.ID, SendPolicy: addresses.SendViaMailbox, Pattern: a.PrimaryEmail}, nil
+		}
+		// Pass primaryEmail="" so unknown addresses never silently fall back to the mailbox primary rule.
+		if rule, ok := addresses.ResolveRule(allRules, a.ID, "", addr); ok {
+			if rule.SendPolicy == addresses.SendViaMailbox || rule.SendPolicy == addresses.SendViaIdentity {
+				return a, rule, nil
+			}
+			receiveOnlyErr = fmt.Errorf("%s is receive-only and cannot be used to send", addr)
+		}
+	}
+	if receiveOnlyErr != nil {
+		return accounts.Account{}, addresses.Rule{}, receiveOnlyErr
+	}
+	return accounts.Account{}, addresses.Rule{}, fmt.Errorf("%s is not an authorized sending address on any connected mailbox", addr)
+}
+
+// QueueSend validates sender authorization, freezes an RFC 5322 MIME blob, persists a durable
+// outbound_operation delayed by UndoWindow, deletes the active draft, and wakes the worker.
+func (m *Manager) QueueSend(ctx context.Context, ownerID string, in SendInput) (storage.OutboundOp, error) {
+	from := strings.ToLower(strings.TrimSpace(in.FromAddress))
+	acct, rule, err := m.AuthorizeSender(ctx, ownerID, in.AccountID, from)
+	if err != nil {
+		return storage.OutboundOp{}, err
+	}
+
+	toList, err := ParseAddressList(in.ToRaw)
+	if err != nil {
+		return storage.OutboundOp{}, fmt.Errorf("To: %w", err)
+	}
+	ccList, err := ParseAddressList(in.CcRaw)
+	if err != nil {
+		return storage.OutboundOp{}, fmt.Errorf("Cc: %w", err)
+	}
+	bccList, err := ParseAddressList(in.BccRaw)
+	if err != nil {
+		return storage.OutboundOp{}, fmt.Errorf("Bcc: %w", err)
+	}
+
+	// Build deduplicated envelope RCPT TO list (To + Cc + Bcc).
+	seen := make(map[string]struct{})
+	var rcpts []string
+	for _, grp := range [][]string{toList, ccList, bccList} {
+		for _, r := range grp {
+			if _, dup := seen[r]; dup {
+				continue
+			}
+			seen[r] = struct{}{}
+			rcpts = append(rcpts, r)
+		}
+	}
+	if len(rcpts) == 0 {
+		return storage.OutboundOp{}, errors.New("add at least one recipient in To, Cc, or Bcc")
+	}
+
+	msgID := GenerateMessageID(from)
+	rawMIME, err := BuildMIME(OutgoingMessage{
+		MessageID:  msgID,
+		Date:       time.Now().UTC(),
+		From:       from,
+		To:         toList,
+		Cc:         ccList,
+		Subject:    in.Subject,
+		InReplyTo:  in.InReplyTo,
+		References: in.ReferencesHdr,
+		BodyText:   in.BodyText,
+	})
+	if err != nil {
+		return storage.OutboundOp{}, err
+	}
+
+	blobKey, err := m.Store.PutBlob(ctx, ownerID, "message/rfc822", rawMIME)
+	if err != nil {
+		return storage.OutboundOp{}, err
+	}
+
+	rcptJSONBytes, _ := json.Marshal(rcpts)
+	toDisplay := strings.Join(toList, ", ")
+	if toDisplay == "" {
+		toDisplay = strings.Join(rcpts, ", ")
+	}
+	draftID := strings.TrimSpace(in.DraftID)
+	if draftID == "" {
+		draftID = newID("drf")
+	}
+
+	window := m.getUndoWindow()
+	sendAfter := time.Now().UTC().Add(window).Format(time.RFC3339Nano)
+
+	op := storage.OutboundOp{
+		ID:              newID("out"),
+		OwnerID:         ownerID,
+		DraftID:         draftID,
+		AccountID:       acct.ID,
+		FromAddress:     from,
+		SendSecretRef:   rule.SendSecretRef,
+		RFCMessageID:    msgID,
+		MimeBlobKey:     blobKey,
+		RcptJSON:        string(rcptJSONBytes),
+		ToDisplay:       toDisplay,
+		Subject:         strings.TrimSpace(in.Subject),
+		Status:          "queued",
+		SendAfter:       sendAfter,
+		SentAppendState: "pending",
+	}
+	if err := m.Store.EnqueueOutbound(ctx, op); err != nil {
+		return storage.OutboundOp{}, err
+	}
+	// Remove active draft while queued (restored automatically on Undo or SMTP failure).
+	if in.DraftID != "" {
+		_ = m.Store.DeleteDraft(ctx, ownerID, in.DraftID)
+	}
+	m.notifyOwner(ctx, ownerID)
+	m.wake()
+	return op, nil
+}
+
+// Cancel attempts to cancel a queued outbound op during the undo-send window.
+// If cancelled, the draft is restored to durable.db so the user loses nothing.
+func (m *Manager) Cancel(ctx context.Context, ownerID, opID string) (storage.Draft, bool, error) {
+	op, cancelled, err := m.Store.CancelOutbound(ctx, ownerID, opID)
+	if err != nil {
+		return storage.Draft{}, false, err
+	}
+	if !cancelled {
+		return storage.Draft{}, false, nil
+	}
+	draft, err := m.restoreDraftFromOp(ctx, op)
+	if err != nil {
+		return storage.Draft{}, true, err
+	}
+	m.notifyOwner(ctx, ownerID)
+	return draft, true, nil
+}
+
+// ProcessDueOnce claims at most one due queued outbound operation, submits it via SMTP,
+// runs IMAP Sent APPEND when configured, and notifies SSE. Returns (true, nil) if an op was processed.
+func (m *Manager) ProcessDueOnce(ctx context.Context) (bool, error) {
+	op, found, err := m.Store.ClaimDueOutbound(ctx, time.Now())
+	if err != nil || !found {
+		return false, err
+	}
+	m.executeOp(ctx, op)
+	return true, nil
+}
+
+func (m *Manager) executeOp(ctx context.Context, op storage.OutboundOp) {
+	fail := func(msg string) {
+		_ = m.Store.MarkOutboundFailed(ctx, op.ID, msg)
+		_, _ = m.restoreDraftFromOp(ctx, op)
+		m.notifyOwner(ctx, op.OwnerID)
+	}
+
+	acct, err := m.Accounts.Get(ctx, op.OwnerID, op.AccountID)
+	if err != nil {
+		fail("connected mailbox not found: " + err.Error())
+		return
+	}
+	var password string
+	username := loginUser(acct)
+	if op.SendSecretRef != "" {
+		raw, err := m.Store.Secrets.Get(ctx, op.OwnerID, op.SendSecretRef)
+		if err != nil {
+			fail("load sending credential: " + err.Error())
+			return
+		}
+		password = string(raw)
+		if op.SendUsername != "" {
+			username = op.SendUsername
+		}
+	} else {
+		password, err = m.Accounts.Password(ctx, op.OwnerID, acct.SecretRef)
+		if err != nil {
+			fail("load mailbox password: " + err.Error())
+			return
+		}
+	}
+
+	rcObj, err := m.Store.OpenBlob(ctx, op.OwnerID, op.MimeBlobKey)
+	if err != nil {
+		fail("read frozen message blob: " + err.Error())
+		return
+	}
+	rawMIME, err := io.ReadAll(rcObj)
+	_ = rcObj.Close()
+	if err != nil {
+		fail("read frozen message bytes: " + err.Error())
+		return
+	}
+
+	var rcpts []string
+	if err := json.Unmarshal([]byte(op.RcptJSON), &rcpts); err != nil || len(rcpts) == 0 {
+		fail("invalid recipient list")
+		return
+	}
+
+	transport := m.getTransport()
+
+	// Zero silent fallback: submit with the exact op.FromAddress; surface any SMTP error verbatim.
+	smtpCfg := SMTPConfig{
+		Host:     acct.SMTPHost,
+		Port:     acct.SMTPPort,
+		TLSMode:  acct.SMTPTLS,
+		Username: username,
+		Password: password,
+	}
+	if err := transport.SendSMTP(ctx, smtpCfg, op.FromAddress, rcpts, rawMIME); err != nil {
+		fail(err.Error())
+		return
+	}
+
+	appendState := "skipped"
+	appendErr := ""
+	if acct.AppendSent {
+		if err := transport.AppendSent(ctx, acct, password, rawMIME); err != nil {
+			appendState = "failed"
+			appendErr = "Sent via SMTP, but saving to Sent folder failed: " + err.Error()
+			m.Log.Warn("sent IMAP APPEND failed", "account_id", acct.ID, "err", err)
+		} else {
+			appendState = "done"
+		}
+	}
+
+	_ = m.Store.MarkOutboundSent(ctx, op.ID, appendState, appendErr)
+	m.notifyOwner(ctx, op.OwnerID)
+	if m.OnSent != nil {
+		m.OnSent(op.OwnerID, op.AccountID)
+	}
+}
+
+// restoreDraftFromOp rebuilds a durable Draft from the frozen MIME blob and rcpt_json
+// so Undo or SMTP failure never loses a single word the user typed.
+func (m *Manager) restoreDraftFromOp(ctx context.Context, op storage.OutboundOp) (storage.Draft, error) {
+	draftID := op.DraftID
+	if draftID == "" {
+		draftID = newID("drf")
+	}
+	d := storage.Draft{
+		ID:          draftID,
+		OwnerID:     op.OwnerID,
+		AccountID:   op.AccountID,
+		FromAddress: op.FromAddress,
+		Subject:     op.Subject,
+	}
+
+	if rcObj, err := m.Store.OpenBlob(ctx, op.OwnerID, op.MimeBlobKey); err == nil {
+		raw, readErr := io.ReadAll(rcObj)
+		_ = rcObj.Close()
+		if readErr == nil {
+			if parsed, parseErr := mimeparse.Parse(raw); parseErr == nil {
+				toList := make([]string, 0, len(parsed.To))
+				for _, a := range parsed.To {
+					if a.Email != "" {
+						toList = append(toList, strings.ToLower(a.Email))
+					}
+				}
+				ccList := make([]string, 0, len(parsed.Cc))
+				for _, a := range parsed.Cc {
+					if a.Email != "" {
+						ccList = append(ccList, strings.ToLower(a.Email))
+					}
+				}
+				toJSON, _ := json.Marshal(toList)
+				ccJSON, _ := json.Marshal(ccList)
+				d.ToJSON = string(toJSON)
+				d.CcJSON = string(ccJSON)
+				d.BodyText = parsed.TextBody
+				d.InReplyTo = parsed.InReplyTo
+				d.ReferencesHdr = strings.Join(parsed.References, " ")
+				if parsed.Subject != "" {
+					d.Subject = parsed.Subject
+				}
+
+				// Recover any Bcc recipients (present in rcpt_json but not in To/Cc headers).
+				var allRcpts []string
+				if json.Unmarshal([]byte(op.RcptJSON), &allRcpts) == nil {
+					headerSet := make(map[string]struct{}, len(toList)+len(ccList))
+					for _, a := range toList {
+						headerSet[a] = struct{}{}
+					}
+					for _, a := range ccList {
+						headerSet[a] = struct{}{}
+					}
+					var bccList []string
+					for _, r := range allRcpts {
+						if _, ok := headerSet[r]; !ok {
+							bccList = append(bccList, r)
+						}
+					}
+					if len(bccList) > 0 {
+						bccJSON, _ := json.Marshal(bccList)
+						d.BccJSON = string(bccJSON)
+					}
+				}
+			}
+		}
+	}
+	if d.ToJSON == "" {
+		d.ToJSON = op.RcptJSON
+	}
+	if err := m.Store.SaveDraft(ctx, d); err != nil {
+		return d, err
+	}
+	return d, nil
+}
+
+func (m *Manager) notifyOwner(ctx context.Context, ownerID string) {
+	rev, err := m.Store.BumpOwnerRevision(ctx, ownerID)
+	if err != nil {
+		return
+	}
+	if m.Live != nil {
+		_ = m.Live.Publish(live.Signal{
+			OwnerID:  ownerID,
+			Revision: rev,
+		})
+	}
+}
+
+func newID(prefix string) string {
+	var b [8]byte
+	_, _ = rand.Read(b[:])
+	return prefix + "_" + hex.EncodeToString(b[:])
+}

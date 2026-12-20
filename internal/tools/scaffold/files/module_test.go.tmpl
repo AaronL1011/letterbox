@@ -1,0 +1,69 @@
+package [[.Name]]_test
+
+import (
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+
+	"[[.Module]]/internal/app/[[.Name]]"
+	"[[.Module]]/internal/platform/id"
+	"[[.Module]]/internal/platform/kerneltest"
+)
+
+// Every change reaches open pages as a stream partial, and the page shows it.
+func TestChangesStreamAndShow(t *testing.T) {
+	h := kerneltest.Start(t, [[.Name]].Module())
+	tab := h.Stream(t, "", "", [[.Name]].Channel)
+	xid := id.New()
+
+	h.MustDo(t, "[[.Name]].create.v1", map[string]any{"[[.Item]]_id": xid, "title": "First"})
+	if m := tab.Next(t); !strings.Contains(m.Data, `hx-target="#[[.Name]]"`) || !strings.Contains(m.Data, "First") {
+		t.Fatalf("created partial = %s", m.Data)
+	}
+	h.MustDo(t, "[[.Name]].rename.v1", map[string]any{"[[.Item]]_id": xid, "title": "Renamed"})
+	if m := tab.Next(t); !strings.Contains(m.Data, "outerMorph") || !strings.Contains(m.Data, "Renamed") {
+		t.Fatalf("renamed partial = %s", m.Data)
+	}
+	if code, body := h.Page(t, [[.Name]].Path); code != http.StatusOK || !strings.Contains(body, "Renamed") {
+		t.Fatalf("page: %d", code)
+	}
+
+	h.MustDo(t, "[[.Name]].delete.v1", map[string]any{"[[.Item]]_id": xid})
+	if m := tab.Next(t); !strings.Contains(m.Data, `hx-swap="delete"`) {
+		t.Fatalf("deleted partial = %s", m.Data)
+	}
+	if _, body := h.Page(t, [[.Name]].Path); strings.Contains(body, "Renamed") {
+		t.Fatal("deleted [[.Item]] still shown")
+	}
+}
+
+func TestRules(t *testing.T) {
+	h := kerneltest.Start(t, [[.Name]].Module())
+	if r := h.Do(t, "[[.Name]].create.v1", map[string]any{"title": ""}); r.Status != http.StatusUnprocessableEntity {
+		t.Fatalf("empty title: %d", r.Status)
+	}
+	if r := h.Do(t, "[[.Name]].rename.v1", map[string]any{"[[.Item]]_id": id.New(), "title": "x"}); r.Status != http.StatusNotFound {
+		t.Fatalf("unknown [[.Item]]: %d", r.Status)
+	}
+	// Idempotent: the same action ID twice makes one [[.Item]].
+	key := id.New().String()
+	r1 := h.Do(t, "[[.Name]].create.v1", map[string]any{"title": "Once"}, key)
+	r2 := h.Do(t, "[[.Name]].create.v1", map[string]any{"title": "Once"}, key)
+	if r1.Status != 200 || r2.Status != 200 || r1.Seq != r2.Seq {
+		t.Fatalf("retry: %+v %+v", r1, r2)
+	}
+}
+
+// Without JavaScript the forms post and redirect back.
+func TestPlainFormPost(t *testing.T) {
+	h := kerneltest.Start(t, [[.Name]].Module())
+	resp := h.Form(t, "[[.Name]].create.v1", url.Values{"title": {"No script"}, "_next": {[[.Name]].Path}})
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("got %d", resp.StatusCode)
+	}
+	if _, body := h.Page(t, [[.Name]].Path); !strings.Contains(body, "No script") {
+		t.Fatal("redirected page is missing the write")
+	}
+}

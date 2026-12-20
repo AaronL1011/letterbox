@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>letterbox — a mail concept</title>
+<style>
+/* One accent. No remote assets, type services, or dependencies. */
+:root{--ink:#292b28;--muted:#72756e;--quiet:#555b52;--line:#e7e8e1;--paper:#fffefa;--rail:#efefe9;--wash:#f7f8f3;--accent:#9e402b;--accent-wash:#f6eae4;--selected:#eef0e9;--green:#48624c;--font:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.5 var(--font);-webkit-font-smoothing:antialiased}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}button,input,textarea,select{outline-offset:3px}button:focus-visible,a:focus-visible{outline:2px solid var(--accent)}button{border:0;background:transparent}button:disabled{opacity:.45;cursor:default}h1,h2,h3,p{margin:0}svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}button svg{pointer-events:none}a{color:var(--accent)}[hidden]{display:none!important}::selection{background:#ecd9ca}input,select,textarea{accent-color:var(--accent)}
+.app{height:100dvh;display:grid;grid-template-columns:204px minmax(0,1fr)}
+.sidebar{background:var(--rail);padding:31px 18px 20px;display:flex;flex-direction:column;min-height:0;border-right:1px solid #e2e3db}
+.brand{display:flex;align-items:center;gap:9px;margin:0 10px 31px;font-size:21px;letter-spacing:-.8px;font-weight:650}.brand-mark{display:grid;place-items:center;width:40px;height:40px;flex:none}.brand-mark svg{width:40px;height:36px}
+.compose-main{display:flex;gap:9px;align-items:center;justify-content:center;padding:10px;border:1px solid #cccfc2;border-radius:5px;background:var(--paper);box-shadow:0 1px 1px #24282008;margin:0 2px 27px;font-weight:550}.compose-main:hover{border-color:var(--ink)}
+.nav{display:grid;gap:3px}.nav-button{width:100%;display:flex;align-items:center;gap:11px;text-align:left;padding:9px 12px;border-radius:4px;color:var(--quiet);font-size:14px;min-height:38px}.nav-button:hover{background:#e5e7dd}.nav-button[aria-current=page]{background:#dedfd4;color:var(--ink);font-weight:600}.nav-button svg{width:17px;height:17px;opacity:.8}.nav-button .count{margin-left:auto;font-size:11px;font-variant-numeric:tabular-nums;color:var(--quiet);font-weight:500}
+.area-section{margin-top:33px}.section-heading{font-size:11px;font-weight:550;color:var(--muted);margin:0 12px 9px;letter-spacing:.03em}.area-button{gap:13px}.area-button[aria-pressed=true]{color:var(--ink);font-weight:600}.area-button[aria-pressed=true] .area-mark{background:var(--ink);border-color:var(--ink)}.area-mark{width:9px;height:9px;border:1px solid #92978c;border-radius:50%;margin:0 4px;flex:none}.area-button[aria-pressed=true] .area-mark::after{content:"";display:block;margin:2px;width:3px;height:3px;border-radius:50%;background:white}
+.sidebar-bottom{margin-top:auto;padding-top:24px}.demo-note{font-size:10px;color:var(--muted);line-height:1.6;margin:16px 12px 0}.demo-note span{display:block}.sidebar-rule{height:1px;background:#dcdfd3;margin:16px 10px 12px}
+.main{min-width:0;display:grid;grid-template-rows:96px minmax(0,1fr)}.page-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 32px;border-bottom:1px solid var(--line);background:var(--paper)}.title-row{display:flex;align-items:baseline;gap:12px}.page-header h1{font-size:25px;font-weight:550;letter-spacing:-.8px;line-height:1.2}.scope-label{font-size:12px;color:var(--muted)}.scope-label::before{content:"/";margin-right:12px;color:#bfc3b7}.page-caption{font-size:12px;color:var(--muted);margin-top:6px}.header-actions{display:flex;gap:7px;align-items:center}.search-box{display:flex;gap:8px;align-items:center;color:var(--muted);padding:7px 10px;border:1px solid var(--line);border-radius:5px;background:#fafbf6}.search-box input{width:155px;border:0;background:transparent;outline:none;font-size:12px}.search-box:focus-within{border-color:#a5aa99}.key-hint{font-size:10px;color:#828877;min-width:10px;text-align:center}.square-button{display:grid;place-items:center;width:33px;height:33px;border-radius:4px;color:var(--quiet)}.square-button:hover{background:var(--selected)}.square-button svg{width:17px;height:17px}
+.workspace{display:grid;grid-template-columns:348px minmax(0,1fr);min-height:0}.list-pane{min-width:0;border-right:1px solid var(--line);background:#fbfcf8;display:flex;flex-direction:column;min-height:0}.list-heading{display:flex;align-items:center;justify-content:space-between;padding:14px 22px 11px;font-size:11px;color:var(--muted);min-height:44px}.list-heading strong{font-weight:500}.list-scroll{overflow-y:auto;min-height:0;flex:1}.mail-row{display:block;width:100%;text-align:left;border-bottom:1px solid var(--line);padding:17px 22px 15px;position:relative;min-height:111px;border-radius:0}.mail-row:hover{background:#f2f4ec}.mail-row[aria-current=true]{background:var(--selected)}.mail-row[aria-current=true]::before{content:"";position:absolute;left:0;top:17px;bottom:17px;width:2px;background:var(--accent)}.row-top{display:flex;gap:12px;align-items:center;margin-bottom:5px}.row-sender{font-size:13px;font-weight:550;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.row-time{margin-left:auto;color:var(--muted);font-size:11px;white-space:nowrap}.row-unread::before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--accent);margin-right:6px;vertical-align:2px}.row-subject{display:block;font-size:14px;font-weight:400;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row-unread~.row-subject{font-weight:550}.row-preview{display:block;font-size:12px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row-address{display:flex;justify-content:space-between;gap:5px;font-size:11px;color:var(--muted);margin-top:9px}.row-address span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row-address em{font-style:normal;flex:none}.request-note{margin:0 14px 12px;padding:11px 12px;border:1px solid #daddcf;border-radius:4px;background:#f4f5ed;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;color:var(--quiet)}.request-note button{font-size:11px;color:var(--accent);font-weight:600;padding:4px}.list-end{font-size:10px;color:var(--muted);padding:23px;text-align:center}
+.reader{min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--paper)}.reader-tools{min-height:53px;padding:9px 25px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}.tools-left{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.text-button{display:inline-flex;gap:6px;align-items:center;justify-content:center;padding:6px 8px;border-radius:4px;font-size:12px;color:var(--quiet);white-space:nowrap}.text-button svg{width:15px;height:15px}.text-button:hover{background:var(--selected);color:var(--ink)}.reader-position{font-size:10px;color:var(--muted);white-space:nowrap}.reader-scroll{overflow-y:auto;flex:1;min-height:0;padding:35px 38px 44px}.letter{max-width:620px;margin:0 auto}.letter-subject{font-size:25px;line-height:1.25;font-weight:500;letter-spacing:-.6px;margin-bottom:30px;max-width:490px}.message-head{display:flex;justify-content:space-between;gap:10px;font-size:12px;margin-bottom:23px}.message-head strong{font-weight:600;display:block}.delivery-line{font-size:12px;color:var(--muted);margin-top:4px;display:flex;gap:4px;align-items:center;flex-wrap:wrap}.address-button{padding:0;border-bottom:1px solid #d0d4c5;line-height:1.3;color:var(--quiet);font-size:inherit}.address-button:hover{color:var(--accent);border-color:var(--accent)}.message-date{font-size:11px;color:var(--muted);text-align:right;white-space:nowrap;padding-top:2px}.message-copy{font-size:15px;line-height:1.8;color:#3f453b;max-width:570px}.message-copy p+p{margin-top:17px}.message-copy a{color:var(--accent)}.attachment{margin-top:24px;display:inline-flex;gap:10px;align-items:center;padding:10px 14px;border:1px solid var(--line);border-radius:4px;background:#fafbf5;text-align:left}.attachment svg{color:var(--muted)}.attachment strong{display:block;font-size:11px;font-weight:500}.attachment small{font-size:10px;color:var(--muted)}.signature{color:var(--muted)}.reply-start{margin-top:32px;border-top:1px solid var(--line);padding-top:23px;display:flex;align-items:center;gap:15px;flex-wrap:wrap}.primary{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 15px;border-radius:4px;background:var(--ink);color:#fff;font-size:12px;font-weight:500;border:1px solid var(--ink)}.primary:hover{background:#454a3e}.primary svg{width:15px;height:15px}.secondary{display:inline-flex;align-items:center;justify-content:center;padding:8px 13px;border:1px solid #cfd3c5;border-radius:4px;font-size:12px;background:var(--paper)}.secondary:hover{background:var(--wash);border-color:#9ba38f}.reply-context{color:var(--muted);font-size:12px;line-height:1.6}.reply-context strong{display:block;color:var(--quiet);font-weight:400}.privacy-note{margin-top:25px;font-size:10px;color:var(--muted);display:flex;align-items:center;gap:5px}.privacy-note svg{width:12px;height:12px}.reader-empty{height:100%;display:grid;place-items:center;color:var(--muted);font-size:12px;text-align:center;padding:25px}.reader-empty h2{font-size:20px;font-weight:400;color:var(--quiet);margin-bottom:8px}
+.reply-editor{margin-top:28px;border:1px solid #cfd4c5;border-radius:5px;overflow:hidden}.reply-editor-head{font-size:11px;padding:11px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:7px;flex-wrap:wrap;background:var(--wash);color:var(--muted)}.identity-select{border:0;background:transparent;max-width:100%;font-size:11px;color:var(--ink);padding:2px}.reply-editor textarea{display:block;width:100%;min-height:145px;padding:15px;border:0;background:var(--paper);resize:vertical;font-size:13px;line-height:1.65;outline-offset:-3px}.reply-editor-footer{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:10px 12px;background:var(--wash);border-top:1px solid var(--line)}.reply-editor-footer small{color:var(--muted);font-size:10px}.editor-buttons{display:flex;gap:6px}.reading-copy{font-family:Georgia,"Times New Roman",serif;font-size:17px;line-height:1.85;color:#3b4035}.reading-copy p+p{margin-top:22px}.reading-byline{font-size:11px;color:var(--muted);padding-bottom:23px;margin-bottom:25px;border-bottom:1px solid var(--line)}.reading-label{font-size:10px;color:var(--muted);margin-bottom:12px}.receipt-summary{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:16px 0;margin:24px 0;display:grid;grid-template-columns:1fr 1fr;font-size:12px;gap:12px}.receipt-summary dt{color:var(--muted);font-size:10px}.receipt-summary dd{margin:4px 0 0}.inline-info{margin-top:18px;font-size:11px;color:var(--muted);padding:12px;background:var(--wash);border-radius:3px}
+/* Dialogs are real dialogs: keyboard focus stays inside, Escape closes. */
+dialog{padding:0;border:1px solid #d3d8ca;border-radius:7px;color:var(--ink);background:var(--paper);box-shadow:0 24px 90px #20251826;width:min(530px,calc(100% - 32px));max-height:85dvh}dialog::backdrop{background:#24291d38;backdrop-filter:blur(2px)}.dialog-head{padding:24px 25px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.dialog-head h2{font-size:19px;font-weight:500;letter-spacing:-.4px}.dialog-head p{font-size:12px;color:var(--muted);margin-top:5px;max-width:350px;line-height:1.6}.dialog-body{padding:23px 25px}.dialog-footer{padding:15px 25px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--wash)}.dialog-footer small{font-size:10px;color:var(--muted)}.field{display:block;margin-bottom:18px}.field-label{display:block;font-size:11px;font-weight:550;margin-bottom:6px}.field input,.field select{display:block;width:100%;border:1px solid #d0d5c5;background:var(--paper);border-radius:4px;padding:9px 10px;font-size:12px}.field small{display:block;font-size:11px;color:var(--muted);margin-top:6px}.field-row{display:grid;grid-template-columns:1fr 1fr;gap:13px}.helper-box{border-left:2px solid #ccd3bc;padding:3px 0 3px 12px;font-size:11px;line-height:1.65;color:var(--quiet);margin-top:8px}.dialog-back{padding:0;margin-bottom:16px;color:var(--muted);font-size:11px;display:flex;align-items:center;gap:5px}.dialog-back svg{width:13px;height:13px}.drawer{margin:0 0 0 auto;height:100dvh;max-height:100dvh;width:min(450px,100%);border-radius:0;border:0;border-left:1px solid #d3d8ca}.drawer-inner{display:flex;flex-direction:column;height:100%}.drawer .dialog-body{overflow-y:auto;flex:1}.address-group+.address-group{margin-top:28px}.address-group h3{font-size:11px;color:var(--muted);font-weight:500;margin-bottom:7px}.address-item{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid var(--line)}.address-item strong{font-size:13px;font-weight:500;display:block}.address-item span{font-size:12px;color:var(--muted)}.address-item .address-state{margin-left:auto;font-size:10px;color:var(--muted);text-align:right;line-height:1.45}.address-item:hover strong{color:var(--accent)}.address-item svg{width:14px;height:14px;color:#828e72}.request-card+.request-card{border-top:1px solid var(--line);margin-top:22px;padding-top:22px}.request-person{font-size:13px;font-weight:550}.request-address{font-size:11px;color:var(--muted);margin-top:3px}.request-subject{font-size:14px;font-weight:500;margin-top:15px}.request-excerpt{font-size:12px;color:var(--quiet);line-height:1.7;margin-top:8px}.request-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:17px}.request-actions .primary,.request-actions .secondary{padding:7px 12px;font-size:11px}.request-scope{font-size:10px;color:var(--muted);margin-top:11px}.empty-small{padding:30px;text-align:center;color:var(--muted);font-size:12px}
+.compose-dialog{width:min(660px,calc(100% - 32px))}.compose-fields{padding:0 25px}.compose-field{display:flex;gap:12px;align-items:center;min-height:46px;border-bottom:1px solid var(--line);font-size:12px}.compose-field label{width:48px;flex:none;color:var(--muted);font-size:11px}.compose-field input,.compose-field select{flex:1;min-width:0;border:0;background:transparent;padding:8px 0;outline-offset:2px;font-size:12px}.compose-field select{padding:6px 0}.compose-body{width:100%;display:block;padding:20px 25px;min-height:230px;border:0;resize:vertical;background:var(--paper);font-size:13px;line-height:1.7;outline-offset:-4px}
+.toasts{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);display:grid;gap:8px;z-index:20;max-width:calc(100% - 30px)}.toast{display:flex;align-items:center;justify-content:space-between;gap:25px;background:var(--ink);color:#fff;padding:13px 17px;border-radius:5px;box-shadow:0 5px 20px #20251820;font-size:12px;min-width:270px}.toast button{color:#fff;font-size:12px;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}.toast small{font-size:11px;color:#c7cdbe}
+.shortcut-list{display:grid;grid-template-columns:1fr auto;gap:13px;font-size:12px}.shortcut-list kbd{font:11px var(--font);padding:3px 7px;border:1px solid var(--line);border-radius:3px;background:var(--wash);text-align:center}.notice{font-size:11px;color:var(--muted);padding:18px 0 0;border-top:1px solid var(--line);margin-top:22px;line-height:1.7}
+.mobile-only{display:none}.sidebar-scrim{display:none}
+.mobile-brand-toggle{width:44px;height:44px;flex:none;padding:2px;align-items:center;justify-content:center}.mobile-brand-toggle .letterbox-mark{width:40px;height:36px}
+@media(min-width:1500px){.workspace{grid-template-columns:390px minmax(0,1fr)}.reader-scroll{padding-top:48px}.letter{max-width:660px}.sidebar{padding-left:22px;padding-right:22px}.app{grid-template-columns:224px minmax(0,1fr)}}
+@media(max-width:1120px){.app{grid-template-columns:176px minmax(0,1fr)}.sidebar{padding-left:12px;padding-right:12px}.workspace{grid-template-columns:300px minmax(0,1fr)}.reader-scroll{padding:28px 25px}.reader-tools{padding:9px 16px}.page-header{padding:0 24px}.reader-position{display:none}.search-box input{width:110px}.row-address{font-size:9px}.mail-row{padding-left:18px;padding-right:18px}}
+@media(max-width:870px){.workspace{grid-template-columns:270px minmax(0,1fr)}.scope-label{display:none}.search-box input{width:90px}.reader-scroll{padding:24px 20px}.letter-subject{font-size:21px}.text-button{padding:6px;font-size:10px}.message-date{display:none}.reply-context{font-size:10px}.header-actions{gap:2px}}
+@media(max-width:700px){.app{grid-template-columns:1fr}.sidebar{position:fixed;inset:0 auto 0 0;width:230px;z-index:12;transform:translateX(-100%);visibility:hidden}.sidebar.open{transform:translateX(0);visibility:visible}.sidebar-scrim.open{display:block;position:fixed;inset:0;background:#20251844;z-index:11}.main{grid-template-rows:80px minmax(0,1fr)}.page-header{padding:0 16px;gap:8px}.page-header h1{font-size:22px}.mobile-only{display:inline-flex}.header-title{margin-right:auto;min-width:0;flex:1}.header-actions{flex:none}.header-actions .help-button{display:none}.search-box{padding:5px 7px;gap:4px}.search-box input{width:83px}.key-hint{display:none}.workspace{grid-template-columns:minmax(0,1fr)}.list-pane{border:0}.reader{display:none}.workspace.mobile-reading .list-pane{display:none}.workspace.mobile-reading .reader{display:flex}.reader-scroll{padding:28px 23px}.reader-tools{padding-left:12px}.mail-row{padding:17px 23px;min-height:111px}.row-address{font-size:10px}.row-preview{font-size:12px}.list-heading{padding-left:23px}.page-caption{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.scope-label{display:inline;font-size:11px;white-space:nowrap}.scope-label::before{margin-right:8px}.title-row{gap:8px}.drawer{width:100%}.letter-subject{font-size:24px}.letter{max-width:580px}.toasts{bottom:16px;width:calc(100% - 30px)}.toast{min-width:0}.dialog-footer{padding:15px 20px}.message-copy{font-size:14px}}
+@media(max-width:380px){.page-header .scope-label{display:none}}
+@media(prefers-reduced-motion:no-preference){.toast{animation:arrive .16s ease-out}@keyframes arrive{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}}
+</style>
+</head>
+<body>
+<div class="app">
+  <button class="sidebar-scrim" id="sidebarScrim" aria-label="Close navigation"></button>
+  <aside class="sidebar" id="sidebar" aria-label="Mail navigation">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" class="letterbox-mark" width="40" height="36" viewBox="0 0 36 32" role="img" aria-labelledby="letterbox-mark-title">
+  <title id="letterbox-mark-title">Red pixel mailbox, dropping into place and opening its door</title>
+  <style>
+    .letterbox-mark {
+      display: block;
+      overflow: visible;
+      fill: none;
+      stroke: none;
+      shape-rendering: crispEdges;
+    }
+    .letterbox-mark .mailbox-body {
+      transform-box: view-box;
+      transform-origin: 22px 23px;
+      animation: letterbox-drop 1400ms both;
+    }
+    .letterbox-mark .mailbox-door {
+      /* Bottom hinge. A 2D projection keeps the SVG portable, without a 3D scene. */
+      transform-box: view-box;
+      transform-origin: 7px 22px;
+      transform: matrix(1, 0, .255, -.35, 0, 0);
+      animation: letterbox-door-open 1400ms both;
+    }
+    @keyframes letterbox-drop {
+      0%, 10% { transform: translateY(-16px); animation-timing-function: cubic-bezier(.5, 0, .85, .45); }
+      34% { transform: translateY(1px); animation-timing-function: cubic-bezier(.15, .65, .35, 1); }
+      46% { transform: translateY(-3px); animation-timing-function: cubic-bezier(.5, 0, .85, .45); }
+      57% { transform: translateY(0px); animation-timing-function: ease-out; }
+      64% { transform: translateY(-1px); animation-timing-function: ease-in; }
+      72%, 100% { transform: translateY(0px); }
+    }
+    @keyframes letterbox-door-open {
+      0%, 34% { transform: matrix(1, 0, 0, 1, 0, 0); animation-timing-function: ease-in; }
+      /* The longer door keeps the same horizontal reach throughout its swing. */
+      46% { transform: matrix(1, 0, .102, .55, 0, 0); animation-timing-function: ease-out; }
+      60% { transform: matrix(1, 0, .357, -.52, 0, 0); animation-timing-function: ease-in-out; }
+      73% { transform: matrix(1, 0, .1955, -.2, 0, 0); animation-timing-function: ease-in-out; }
+      84% { transform: matrix(1, 0, .289, -.4, 0, 0); animation-timing-function: ease-in-out; }
+      94%, 100% { transform: matrix(1, 0, .255, -.35, 0, 0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .letterbox-mark .mailbox-body,
+      .letterbox-mark .mailbox-door { animation: none; }
+    }
+  </style>
+  <!-- Tight, landscape silhouette: the box only. No post, mounting bracket or ground shadow. -->
+  <g class="mailbox-body">
+    <!-- Three extra pixel rows in the walls; roof profile and width stay unchanged. -->
+    <path fill="#ac392b" d="M12 2h17v2h3v4h2v15H7V8h2V4h3z"/>
+    <path fill="#df6248" d="M12 2h17v2h3v3H20V4h-8z"/>
+    <path fill="#c94b35" d="M20 7h12v1h2v13H22V8h-2z"/>
+    <path fill="#973126" d="M7 21h27v2H7z"/>
+    <!-- Raised postal flag, kept simple enough to read at 40px. -->
+    <path fill="#933026" d="M27 6h2v13h-2z"/>
+    <path fill="#ee7658" d="M27 4h6v4h-6z"/>
+    <path fill="#e9a28a" d="M27 4h6v1h-6z"/>
+    <!-- The mouth and a letter are revealed only as the door drops. -->
+    <path fill="#752c25" d="M8 21V8h2V5h3V3h4v2h3v3h1v13z"/>
+    <path fill="#512923" d="M10 20V9h2V6h5v3h2v11z"/>
+    <path fill="#f5e6cd" d="M10 17h9v3h-9z"/>
+    <path fill="#d2b999" d="M10 17h2v1h2v1h2v-1h3v-1h-9z"/>
+    <!-- The taller door pivots from the new floor, retaining the original bounce. -->
+    <g class="mailbox-door">
+      <path fill="#b43c2d" d="M7 22V8h2V4h3V2h5v2h3v4h2v14z"/>
+      <path fill="#d9563d" d="M9 20V8h2V5h3V4h2v2h2v3h2v11z"/>
+      <path fill="#ed8a68" d="M11 5h6v1h-6zM9 8h1v10H9z"/>
+      <path fill="#7e2e25" d="M12 8h5v2h-5z"/>
+      <path fill="#a53a2a" d="M7 20h15v2H7z"/>
+    </g>
+    <path fill="#f08a68" d="M8 21h13v1H8z"/>
+  </g>
+</svg>
+</span>letterbox</div>
+    <button class="compose-main" id="composeButton"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5M4 20l4-1L20 7a2.2 2.2 0 0 0-3-3L5 16l-1 4Z"/></svg>Write a message</button>
+    <nav class="nav" id="nav" aria-label="Mail views"></nav>
+    <section class="area-section" aria-label="Filter by area">
+      <h2 class="section-heading">Show mail for</h2>
+      <div class="nav" id="areas"></div>
+    </section>
+    <div class="sidebar-bottom">
+      <div class="sidebar-rule"></div>
+      <button class="nav-button" id="addressesButton"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v13H4zM4 6l8 6 8-6M8 3h8"/></svg>Your addresses</button>
+      <p class="demo-note">Interactive concept<span>Nothing here is sent.</span></p>
+    </div>
+  </aside>
+  <main class="main">
+    <header class="page-header">
+      <button class="square-button mobile-only mobile-brand-toggle" id="mobileMenu" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false" title="Open navigation"></button>
+      <div class="header-title"><div class="title-row"><h1 id="pageTitle">Inbox</h1><span class="scope-label" id="scopeLabel">Everything</span></div></div>
+      <div class="header-actions">
+        <label class="search-box"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input id="search" type="search" placeholder="Find a message" aria-label="Search messages"><span class="key-hint" aria-hidden="true">/</span></label>
+        <button class="square-button help-button" id="helpButton" aria-label="Keyboard shortcuts and about this concept"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4M12 16h.01"/></svg></button>
+      </div>
+    </header>
+    <div class="workspace" id="workspace">
+      <section class="list-pane" aria-label="Messages"><div class="list-heading"><strong id="listHeading">Recent mail</strong><span id="listCount"></span></div><div class="list-scroll" id="messageList"></div></section>
+      <section class="reader" id="reader" aria-label="Selected message"></section>
+    </div>
+  </main>
+</div>
+<dialog id="addressDialog" class="drawer" aria-labelledby="addressTitle"><div class="drawer-inner"><header class="dialog-head"><div><h2 id="addressTitle">Your addresses</h2><p>Different addresses. One place to read them.<br>Choose which part of your life each belongs to.</p></div><button class="square-button" data-close="addressDialog" aria-label="Close addresses">×</button></header><div class="dialog-body" id="addressBody"></div><footer class="dialog-footer"><small>Preview only · resets on reload.</small><button class="primary" id="addAddressButton">Add an address</button></footer></div></dialog>
+<dialog id="editAddressDialog" aria-labelledby="editAddressTitle"><form id="addressForm"><header class="dialog-head"><div><h2 id="editAddressTitle">Address details</h2><p id="editAddressCaption"></p></div><button type="button" class="square-button" data-close="editAddressDialog" aria-label="Close address details">×</button></header><div class="dialog-body"><label class="field"><span class="field-label">Name</span><input name="name" required placeholder="e.g. Airbnb"></label><label class="field"><span class="field-label">Email address</span><input name="email" type="email" required placeholder="e.g. airbnb@mail.aaronlewis.online"><small id="addressDomainHint"></small></label><div class="field-row"><label class="field"><span class="field-label">Part of</span><select name="area"><option value="personal">Personal</option><option value="work">Work</option></select></label><label class="field"><span class="field-label">New mail goes to</span><select name="destination"><option value="inbox">Inbox</option><option value="reading">Reading</option><option value="receipts">Receipts</option></select></label></div><label style="display:flex;gap:9px;font-size:12px;align-items:center;margin-bottom:10px"><input name="canSend" type="checkbox">Allow replying from this address</label><label style="display:flex;gap:9px;font-size:12px;align-items:center"><input name="paused" type="checkbox">Keep new mail out of my inbox</label><p class="helper-box">This affects how mail appears here. Replying from an alias on Migadu requires a matching Identity, Wildcard Sending, or subdomain addressing on the primary mailbox.</p></div><footer class="dialog-footer"><button type="button" class="text-button" id="copyAddressButton">Copy address</button><button class="primary" type="submit">Save address</button></footer></form></dialog>
+<dialog id="requestDialog" aria-labelledby="requestTitle"><header class="dialog-head"><div><h2 id="requestTitle">New senders</h2><p>A quick introduction before they're in your inbox.</p></div><button class="square-button" data-close="requestDialog" aria-label="Close new senders">×</button></header><div class="dialog-body" id="requestBody"></div></dialog>
+<dialog id="laterDialog" aria-labelledby="laterTitle"><header class="dialog-head"><div><h2 id="laterTitle">Come back to this</h2><p>Move it to Later for now. Nothing is deleted.</p></div><button class="square-button" data-close="laterDialog" aria-label="Close reminder">×</button></header><div class="dialog-body" style="display:grid;gap:8px"><button class="secondary" data-later="Tomorrow morning">Tomorrow morning</button><button class="secondary" data-later="Monday morning">Monday morning</button><button class="secondary" data-later="When I have time">Keep in Later, without a reminder</button><p class="notice">Reminders are simulated in this concept.</p></div></dialog>
+<dialog id="composeDialog" class="compose-dialog" aria-labelledby="composeTitle"><form id="composeForm"><header class="dialog-head"><div><h2 id="composeTitle">New message</h2></div><button type="button" class="square-button" data-close="composeDialog" aria-label="Close draft (keeps your text)">×</button></header><div class="compose-fields"><div class="compose-field"><label for="composeFrom">From</label><select id="composeFrom"></select></div><div class="compose-field"><label for="composeTo">To</label><input id="composeTo" type="email" required placeholder="name@example.com"></div><div class="compose-field"><label for="composeSubject">Subject</label><input id="composeSubject" required></div></div><textarea id="composeText" class="compose-body" placeholder="Write your message…" required aria-label="Message body"></textarea><footer class="dialog-footer"><small>Preview only · no mail leaves this page</small><button class="primary" type="submit">Send message</button></footer></form></dialog>
+<dialog id="helpDialog" aria-labelledby="helpTitle"><header class="dialog-head"><div><h2 id="helpTitle">A little less mail to manage</h2><p>Your inbox is for conversation. Reading and receipts have their own place.</p></div><button class="square-button" data-close="helpDialog" aria-label="Close help">×</button></header><div class="dialog-body"><div class="shortcut-list"><span>Next / previous message</span><span><kbd>j</kbd> <kbd>k</kbd></span><span>Archive</span><kbd>e</kbd><span>Reply</span><kbd>r</kbd><span>Write a message</span><kbd>c</kbd><span>Find a message</span><kbd>/</kbd></div><p class="notice">Personal and Work group your Migadu mailboxes, aliases, and *@mail.aaronlewis.online subdomain addresses in one place.<br><br>This is an interactive sketch with fictional mail. It makes no network requests, persists nothing after reload, and simulates sending and reminders.</p></div></dialog>
+<div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+<script>
+'use strict';
+const $ = (s, root=document) => root.querySelector(s);
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const paths = {
+ inbox:'<path d="m4 4-2 10v6h20v-6L20 4H4Z M2 14h6l2 3h4l2-3h6"/>',
+ later:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ reading:'<path d="M3 4h7l2 2 2-2h7v15h-7l-2 2-2-2H3V4ZM12 6v15"/>',
+ receipts:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3ZM9 7h6M9 11h6M9 15h3"/>',
+ sent:'<path d="m21 3-7 18-4-8-8-4 19-6ZM21 3 10 13"/>',
+ archive:'<path d="M3 3h18v5H3zM5 8v13h14V8M10 12h4"/>',
+ reply:'<path d="m9 4-6 6 6 6M3 10h11a7 7 0 0 1 7 7v3"/>',
+ back:'<path d="m14 5-7 7 7 7"/>',
+ arrow:'<path d="m9 5 7 7-7 7"/>',
+ lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/>',
+ file:'<path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h4"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>'
+};
+const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths[name] || paths.inbox}</svg>`;
+const areas = {all:'Everything',personal:'Personal',work:'Work'};
+const views = {inbox:'Inbox',later:'Later',reading:'Reading',receipts:'Receipts',sent:'Sent',archive:'Archive'};
+const addresses = [
+ {id:'mail',name:'Personal',email:'mail@aaronlewis.online',area:'personal',destination:'inbox',mailbox:'mail@aaronlewis.online',kind:'mailbox',canSend:true},
+ {id:'admin',name:'Admin',email:'admin@aaronlewis.online',area:'personal',destination:'inbox',mailbox:'mail@aaronlewis.online',kind:'alias',canSend:true},
+ {id:'shopping',name:'Shopping',email:'shopping@aaronlewis.online',area:'personal',destination:'receipts',mailbox:'mail@aaronlewis.online',kind:'alias',canSend:false},
+ {id:'read',name:'Reading',email:'read@aaronlewis.online',area:'personal',destination:'reading',mailbox:'mail@aaronlewis.online',kind:'alias',canSend:false},
+ {id:'oneoff',name:'One-off services',email:'*@mail.aaronlewis.online',pattern:'@mail.aaronlewis.online',area:'personal',destination:'inbox',mailbox:'mail@aaronlewis.online',kind:'wildcard',canSend:true},
+ {id:'work',name:'Work',email:'work@aaronlewis.online',area:'work',destination:'inbox',mailbox:'work@aaronlewis.online',kind:'mailbox',canSend:true},
+ {id:'dev',name:'Dev & infra',email:'dev@aaronlewis.online',area:'work',destination:'inbox',mailbox:'work@aaronlewis.online',kind:'alias',canSend:true}
+];
+const messages = [
+ {id:'m1',deliveredTo:'work@aaronlewis.online',view:'inbox',sender:'Maren Lindqvist',email:'maren@example.org',time:'10:14',date:'Today, 10:14 am',subject:'The proofs are ready',preview:'The paper looks even better in person.',unread:true,body:['Hi Aaron,','The proofs came back this morning. The paper looks even better in person — I think we made the right choice going uncoated.','I’ve attached a few photos. Could you take a look at the spacing on page 34? It’s the only thing I’d like to adjust before we go to press on Thursday.','No rush today. Tomorrow afternoon is fine.','Maren'],attachment:{name:'Issue 09 · proof notes.pdf',size:'2.4 MB'}},
+ {id:'m2',deliveredTo:'mail@aaronlewis.online',view:'inbox',sender:'Nina Park',email:'nina@example.org',time:'09:32',date:'Today, 9:32 am',subject:'Sunday at ours?',preview:'Thinking a late lunch, if you’re around.',unread:true,body:['Hey!','Thinking a late lunch on Sunday, if you’re around. Sam’s bringing the bread and I’ll do something with the tomatoes.','Come over any time after one. No need to bring anything.','Nina']},
+ {id:'m3',deliveredTo:'dev@aaronlewis.online',view:'inbox',sender:'Tomás Vega',email:'tomas@example.org',time:'08:45',date:'Today, 8:45 am',subject:'IMAP IDLE reconnect test against Migadu',preview:'Your patch kept both mailbox sessions alive overnight.',unread:true,body:['Hi Aaron,','I ran your sync prototype against two Migadu mailboxes overnight. Both IDLE loops stayed connected and handled the 28-minute restart cleanly.','Subdomain addresses landed with the right Delivered-To header too — replying picked the exact sub-address automatically.','Tomás']},
+ {id:'m4',deliveredTo:'airbnb@mail.aaronlewis.online',view:'inbox',sender:'Katoomba Cabin (Host)',email:'host@example.org',time:'Yesterday',date:'Yesterday, 4:08 pm',subject:'Check-in details for Friday',preview:'The lockbox code is 4819 — park right by the gum tree.',body:['Hi Aaron,','Looking forward to hosting you this weekend. Check-in is any time after 3 pm and the lockbox code is 4819.','Let us know if you need firewood topped up before you arrive.','Best,','Claire']},
+ {id:'m5',deliveredTo:'admin@aaronlewis.online',view:'inbox',sender:'Council Rates',email:'notices@example.org',time:'Yesterday',date:'Yesterday, 11:22 am',subject:'Q2 notice is ready to view',preview:'Quarterly rates notice for your records.',body:['Hello Aaron,','Your quarterly notice is now available. Direct debit is already active, so nothing is due today.','Please keep this message for your records.']},
+ {id:'m6',deliveredTo:'read@aaronlewis.online',view:'reading',sender:'Dense Discovery',email:'reading@example.org',time:'Today',date:'Today',subject:'Making room for doing less',preview:'On the usefulness of leaving a little space.',reading:true,body:['Most of the objects we love leave something up to us. A notebook doesn’t ask for a category before you can write. A good table doesn’t tell you what to put on it.','Software rarely offers the same courtesy. We’re asked to name, sort, tag and configure before we’ve even worked out what we want to do.','This week, I’ve been thinking about small tools that leave room. Not tools with fewer capabilities, necessarily. Just tools that know when not to ask a question.','A quiet interface is less about the colours you choose than the decisions you decide not to demand.']},
+ {id:'m7',deliveredTo:'read@aaronlewis.online',view:'reading',sender:'The Prepared',email:'prepared@example.org',time:'Monday',date:'Monday',subject:'Notes from a small workshop',preview:'Repair, reuse, and a very old drill press.',reading:true,body:['The workshop sits behind an ordinary terrace house, down a path just wide enough for a bicycle.','Inside, a 70-year-old drill press is still used every morning. Nothing is new, exactly. Everything has a place.','The owner told me he spends the first ten minutes of every day putting yesterday’s tools away. “That’s how I know what I was thinking about,” he said.']},
+ {id:'m8',deliveredTo:'shopping@aaronlewis.online',view:'receipts',sender:'Field Notes',email:'orders@example.org',time:'Today',date:'Today, 7:14 am',subject:'Your notebooks are on their way',preview:'Order #FN-2048 · $24.00',body:['Thanks for your order, Aaron.','Your notebooks are packed and on their way. We’ll send the tracking details separately.'],receipt:{label:'Order',reference:'FN-2048',amount:'$24.00',detail:'2 × Original Kraft notebooks'}},
+ {id:'m9',deliveredTo:'dev@aaronlewis.online',view:'receipts',sender:'Hetzner Cloud',email:'billing@example.org',time:'Monday',date:'Monday, 9:00 am',subject:'Invoice 2026-04 — cx22-hel1',preview:'€4.51 · Paid automatically',body:['Your monthly cloud invoice is attached for your records.','Payment has been collected automatically. No action is needed.'],receipt:{label:'Invoice',reference:'08900412',amount:'€4.51',detail:'cx22-hel1 · Paid'}},
+ {id:'m10',deliveredTo:'parking@mail.aaronlewis.online',view:'receipts',sender:'EasyPark',email:'receipts@example.org',time:'Monday',date:'Monday, 10:02 am',subject:'Parking receipt — Surry Hills',preview:'$9.60 · 1h 45m',body:['Here is your receipt for today’s parking session.','Thank you for using EasyPark.'],receipt:{label:'Session',reference:'EP-44019',amount:'$9.60',detail:'Surry Hills · 1h 45m'}},
+ {id:'m11',deliveredTo:'work@aaronlewis.online',view:'later',sender:'Jo at North',email:'jo@example.org',time:'Friday',date:'Friday, 3:20 pm',subject:'Next month’s workshop',preview:'A few ideas for the afternoon session.',reminder:'Tomorrow morning',body:['Hi Aaron,','I’ve been putting together a few ideas for next month’s workshop. Shall we spend the afternoon on prototyping rather than another presentation?','Would love your thoughts when you get a chance.','Jo']}
+];
+const requests = [
+ {id:'q1',deliveredTo:'work@aaronlewis.online',sender:'Henrik Dalgaard',email:'henrik@example.org',subject:'A small collaboration',excerpt:'I saw the work you did for North. We’re looking for help with a small desktop audio project. Would you be open to a chat?'},
+ {id:'q2',deliveredTo:'trailpeak@mail.aaronlewis.online',sender:'TrailPeak Outdoor',email:'offers@example.org',subject:'Weekend warehouse clearance',excerpt:'First email to your one-off address trailpeak@mail.aaronlewis.online. Keep it out of your inbox or leave it in Archive.'}
+];
+let state = {view:'inbox',area:'all',selected:'m1',query:'',mobileReading:false,replyOpen:false};
+let editingAddress = null;
+let editingDraftEmail = null;
+let reminderTarget = null;
+let composeDraft = null;
+const replyDrafts = new Map();
+const addr = id => addresses.find(a => a.id === id);
+function resolveDelivery(email){
+ const low = String(email || '').toLowerCase();
+ const exact = addresses.find(a => a.email.toLowerCase() === low);
+ if(exact) return exact;
+ const wild = addresses.find(a => a.pattern && low.endsWith(a.pattern));
+ if(wild) return {...wild, id:null, email, parentId:wild.id, isWildcardMatch:true};
+ return addresses[0];
+}
+function replyIdentityFor(resolved){
+ if(resolved.canSend) return {email:resolved.email, mailbox:resolved.mailbox, matched:true};
+ const fallback = addresses.find(a => a.email === resolved.mailbox) || addresses[0];
+ return {email:fallback.email, mailbox:fallback.mailbox, matched:false};
+}
+const selectedMessage = () => messages.find(m => m.id === state.selected);
+const inArea = item => state.area === 'all' || resolveDelivery(item.deliveredTo)?.area === state.area;
+const visible = () => messages.filter(m => inArea(m) && (state.query ? [m.sender,m.subject,m.preview,...m.body,m.deliveredTo].join(' ').toLowerCase().includes(state.query.toLowerCase()) : m.view === state.view));
+function toast(text, action, callback, duration=4200){
+ const el=document.createElement('div');el.className='toast';
+ const label=document.createElement('span');label.textContent=text;el.append(label);
+ if(action){const b=document.createElement('button');b.textContent=action;b.onclick=()=>{callback?.();el.remove()};el.append(b)}
+ $('#toasts').append(el);if(duration)setTimeout(()=>el.remove(),duration);return el;
+}
+function closeSidebar(){ $('#sidebar').classList.remove('open');$('#sidebarScrim').classList.remove('open');$('#mobileMenu').setAttribute('aria-expanded','false') }
+function saveReply(){ const box=$('#replyText');if(box&&state.selected)replyDrafts.set(state.selected,{text:box.value,from:$('#replyFrom').value}) }
+function sendIdentityOptions(selectedEmail){
+ const base = addresses.filter(a => a.canSend && a.kind !== 'wildcard').map(a => ({email:a.email, label:`${a.email} · ${areas[a.area]}`}));
+ if(selectedEmail && !base.some(x => x.email.toLowerCase() === selectedEmail.toLowerCase())){
+  const r = resolveDelivery(selectedEmail);
+  base.unshift({email:selectedEmail, label:`${selectedEmail} · ${areas[r.area]} (via ${r.mailbox})`});
+ }
+ return base.map(x => `<option value="${esc(x.email)}" ${selectedEmail?.toLowerCase()===x.email.toLowerCase()?'selected':''}>${esc(x.label)}</option>`).join('');
+}
+function renderChrome(){
+ $('#nav').innerHTML=Object.entries(views).map(([key,title])=>{const n=messages.filter(m=>m.view===key&&inArea(m)&&(key!=='inbox'||m.unread)).length;return `<button class="nav-button" data-view="${key}" ${state.view===key&&!state.query?'aria-current="page"':''}>${icon(key)}<span>${title}</span>${n&&['inbox','later'].includes(key)?`<span class="count">${n}</span>`:''}</button>`}).join('');
+ $('#areas').innerHTML=Object.entries(areas).map(([key,title])=>`<button class="nav-button area-button" data-area="${key}" aria-pressed="${state.area===key}"><span class="area-mark" aria-hidden="true"></span>${title}</button>`).join('');
+ $('#pageTitle').textContent=state.query?'Search':views[state.view];
+ $('#scopeLabel').textContent=areas[state.area];
+ $('#nav').querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{saveReply();state.view=b.dataset.view;state.query='';$('#search').value='';state.selected=null;state.replyOpen=false;state.mobileReading=false;closeSidebar();render()});
+ $('#areas').querySelectorAll('[data-area]').forEach(b=>b.onclick=()=>{saveReply();state.area=b.dataset.area;state.replyOpen=false;state.mobileReading=false;closeSidebar();render()});
+}
+function renderList(list){
+ $('#listHeading').textContent=state.query?'Search results':state.view==='inbox'?'Recent mail':views[state.view];$('#listCount').textContent=`${list.length} ${list.length===1?'message':'messages'}`;
+ const pending=requests.filter(inArea);
+ const intro=state.view==='inbox'&&!state.query&&pending.length?`<div class="request-note"><span>${pending.length} new ${pending.length===1?'sender':'senders'}</span><button id="reviewSenders">Take a look →</button></div>`:'';
+ $('#messageList').innerHTML=intro+list.map(m=>{const a=resolveDelivery(m.deliveredTo);return `<button class="mail-row" data-message="${esc(m.id)}" aria-current="${state.selected===m.id}"><span class="row-top"><span class="row-sender ${m.unread?'row-unread':''}">${esc(m.sender)}</span><span class="row-time">${esc(m.time)}</span></span><span class="row-subject">${esc(m.subject)}</span><span class="row-preview">${esc(m.preview)}</span><span class="row-address"><span>${esc(m.deliveredTo)}</span><em>${m.view==='later'?esc(m.reminder):state.area==='all'?areas[a.area]:''}</em></span></button>`}).join('')+(list.length?'<p class="list-end">You’re all caught up.</p>':'<div class="empty-small">'+(state.query?'No matches. Try a name or address.':'Nothing here right now.')+'</div>');
+ $('#reviewSenders')?.addEventListener('click',()=>{renderRequests();$('#requestDialog').showModal()});
+ $('#messageList').querySelectorAll('[data-message]').forEach(b=>b.onclick=()=>{saveReply();state.selected=b.dataset.message;state.replyOpen=false;state.mobileReading=true;const m=selectedMessage();m.unread=false;render()});
+}
+function renderReader(list){
+ const m=selectedMessage();
+ if(!m||!list.includes(m)){$('#reader').innerHTML='<div class="reader-empty"><div><h2>A little breathing room.</h2><p>'+(state.query?'Try another search.':'Nothing waiting here. Choose another folder or area.')+'</p></div></div>';return}
+ const a=resolveDelivery(m.deliveredTo),replyId=replyIdentityFor(a),index=list.indexOf(m);
+ const attachment=m.attachment?`<button class="attachment" id="attachmentButton">${icon('file')}<span><strong>${esc(m.attachment.name)}</strong><small>${esc(m.attachment.size)} · Preview attachment</small></span></button>`:'';
+ const receipt=m.receipt?`<dl class="receipt-summary"><div><dt>${esc(m.receipt.label)}</dt><dd>${esc(m.receipt.reference)}</dd></div><div><dt>Total</dt><dd>${esc(m.receipt.amount)}</dd></div><div><dt>Details</dt><dd>${esc(m.receipt.detail)}</dd></div></dl>`:'';
+ const fromLine=m.view==='sent'?`To ${esc(m.recipient||'recipient')}`:esc(m.email);
+ const deliveryNote=a.isWildcardMatch?`via ${esc(a.mailbox)}`:areas[a.area];
+ const messageHead=m.reading?`<div class="reading-label">Your reading pile</div><h2 class="letter-subject">${esc(m.subject)}</h2><div class="reading-byline">${esc(m.sender)} · ${esc(m.date)}<br><span style="display:block;margin-top:5px">To <button class="address-button" data-delivered="${esc(m.deliveredTo)}">${esc(m.deliveredTo)}</button></span></div>`:`<h2 class="letter-subject">${esc(m.subject)}</h2><div class="message-head"><div><strong>${esc(m.sender)}</strong><span style="font-size:10px;color:var(--muted)">${fromLine}</span><div class="delivery-line">${m.view==='sent'?'From':'To'} <button class="address-button" data-delivered="${esc(m.deliveredTo)}">${esc(m.deliveredTo)}</button> · ${deliveryNote}</div></div><time class="message-date">${esc(m.date)}</time></div>`;
+ const draft=replyDrafts.get(m.id)||{text:'',from:replyId.email};
+ const replyHint=replyId.matched?`You’ll reply from<strong>${esc(replyId.email)}</strong>`:`Receive-only alias · replies use<strong>${esc(replyId.email)}</strong>`;
+ const editorHint=replyId.matched?`Matched receiving address · via ${esc(replyId.mailbox)} SMTP`:`Receive-only alias · using ${esc(replyId.mailbox)} SMTP`;
+ const reply=m.view==='sent'?'':state.replyOpen?`<div class="reply-editor"><div class="reply-editor-head"><label for="replyFrom">From</label><select class="identity-select" id="replyFrom">${sendIdentityOptions(draft.from)}</select><span>to ${esc(m.sender)}</span></div><textarea id="replyText" aria-label="Reply to ${esc(m.sender)}" placeholder="Write your reply…">${esc(draft.text)}</textarea><div class="reply-editor-footer"><small>${editorHint}</small><div class="editor-buttons"><button class="text-button" id="closeReply">Close</button><button class="primary" id="sendReply">Send reply</button></div></div></div>`:`<div class="reply-start"><button class="primary" id="replyButton">${icon('reply')}Reply</button><div class="reply-context">${replyHint}</div></div>`;
+ $('#reader').innerHTML=`<div class="reader-tools"><div class="tools-left"><button class="square-button mobile-only" id="backToList" aria-label="Back to messages">${icon('back')}</button><button class="text-button" id="archiveButton">${icon('archive')}${m.view==='archive'?'Move to inbox':'Archive'}</button><button class="text-button" id="laterButton">${icon('later')}${m.view==='later'?'Move to inbox':'Later'}</button>${!m.reading&&m.view!=='sent'?`<button class="text-button" id="readingButton">${icon('reading')}Keep for reading</button>`:''}</div><span class="reader-position">${index+1} of ${list.length}</span></div><div class="reader-scroll"><article class="letter">${messageHead}<div class="${m.reading?'reading-copy':'message-copy'}">${m.body.map(p=>`<p>${esc(p)}</p>`).join('')}</div>${receipt}${attachment}${m.view==='later'?`<div class="inline-info">Set aside for ${esc(m.reminder?.toLowerCase())}. You can move it back whenever you’re ready.</div>`:''}${reply}<p class="privacy-note">${icon('lock')}Outside images are kept off.</p></article></div>`;
+ $('#reader').querySelectorAll('[data-delivered]').forEach(b=>b.onclick=()=>openAddressForEmail(b.dataset.delivered));
+ $('#backToList').onclick=()=>{saveReply();state.mobileReading=false;$('#workspace').classList.remove('mobile-reading')};
+ $('#archiveButton').onclick=()=>moveMessage(m.id,m.view==='archive'?'inbox':'archive',m.view==='archive'?'Moved to inbox':'Archived');
+ $('#laterButton').onclick=()=>{if(m.view==='later')moveMessage(m.id,'inbox','Moved back to inbox');else{reminderTarget=m.id;$('#laterDialog').showModal()}};
+ $('#readingButton')?.addEventListener('click',()=>moveMessage(m.id,'reading','Saved in Reading'));
+ $('#replyButton')?.addEventListener('click',openReply);
+ $('#attachmentButton')?.addEventListener('click',()=>toast('A sample attachment — there’s no file to download.'));
+ $('#closeReply')?.addEventListener('click',()=>{saveReply();state.replyOpen=false;renderReader(visible());toast('Draft kept for this conversation.')});
+ $('#replyText')?.addEventListener('input',saveReply);$('#replyFrom')?.addEventListener('change',saveReply);
+ $('#sendReply')?.addEventListener('click',()=>{
+  saveReply();const current=replyDrafts.get(m.id);if(!current?.text.trim()){$('#replyText').focus();return}
+  const snapshot={...current};queueSend({from:current.from,to:m.email,subject:m.subject.startsWith('Re:')?m.subject:'Re: '+m.subject,text:current.text},()=>{replyDrafts.set(m.id,snapshot);state.selected=m.id;state.view=m.view;state.area='all';state.query='';$('#search').value='';state.replyOpen=true;state.mobileReading=true;render();$('#replyText')?.focus()});
+  replyDrafts.delete(m.id);state.replyOpen=false;render();
+ });
+}
+function render(){const list=visible();if(!list.some(m=>m.id===state.selected)){state.selected=list[0]?.id||null;state.replyOpen=false}renderChrome();renderList(list);renderReader(list);$('#workspace').classList.toggle('mobile-reading',state.mobileReading)}
+function openReply(){state.replyOpen=true;renderReader(visible());$('#replyText')?.focus()}
+function moveMessage(id,destination,label){
+ saveReply();const m=messages.find(x=>x.id===id);if(!m)return;const prev={view:m.view,reminder:m.reminder};const prevArea=state.area;m.view=destination;state.replyOpen=false;render();
+ toast(label,'Undo',()=>{saveReply();Object.assign(m,prev);state.view=prev.view;state.area=prevArea;state.query='';$('#search').value='';state.selected=id;render()});
+}
+function queueSend(draft,restore){
+ let remaining=8;const el=toast('','','',0),label=$('span',el);const b=document.createElement('button');b.textContent='Undo';el.append(b);
+ const update=()=>label.textContent=`Sending from ${draft.from} in ${remaining}s · preview`;update();
+ b.onclick=()=>{clearInterval(timer);el.remove();restore();toast('Not sent. Your draft is restored.')};
+ const timer=setInterval(()=>{remaining--;if(remaining>0){update();return}clearInterval(timer);el.remove();
+  messages.unshift({id:'sent-'+Date.now(),deliveredTo:draft.from,view:'sent',sender:'You',recipient:draft.to,email:draft.from,time:'Now',date:'Just now',subject:draft.subject,preview:draft.text.replace(/\n/g,' ').slice(0,90),body:draft.text.split(/\n\s*\n/)});render();toast('Added to Sent. No real email was sent.');
+ },1000);
+}
+function renderAddresses(){
+ const mainGroups = Object.entries(areas).filter(([key])=>key!=='all').map(([key,title])=>`<section class="address-group"><h3>${title}</h3>${addresses.filter(a=>a.area===key&&a.kind!=='override').map(a=>`<button class="address-item" data-address="${a.id}"><div><strong>${esc(a.name)}</strong><span>${esc(a.email)}</span></div><span class="address-state">${a.paused?'Kept out of inbox':views[a.destination]}${a.canSend?'':'<br>Receive only'}</span>${icon('arrow')}</button>`).join('')}</section>`).join('');
+ const overrides = addresses.filter(a=>a.kind==='override');
+ const overrideGroup = overrides.length ? `<section class="address-group"><h3>One-off overrides</h3>${overrides.map(a=>`<button class="address-item" data-address="${a.id}"><div><strong>${esc(a.name)}</strong><span>${esc(a.email)}</span></div><span class="address-state">${a.paused?'Kept out of inbox':views[a.destination]}</span>${icon('arrow')}</button>`).join('')}</section>` : '';
+ $('#addressBody').innerHTML = mainGroups + overrideGroup;
+ $('#addressBody').querySelectorAll('[data-address]').forEach(b=>b.onclick=()=>openAddress(b.dataset.address));
+}
+function openAddressForEmail(email){
+ const resolved = resolveDelivery(email);
+ if(resolved.id){ openAddress(resolved.id); return; }
+ editingAddress = null;
+ editingDraftEmail = email;
+ const form = $('#addressForm'); form.reset();
+ const slug = email.split('@')[0];
+ const title = slug.charAt(0).toUpperCase() + slug.slice(1);
+ $('#editAddressTitle').textContent = title;
+ $('#editAddressCaption').textContent = `Matched by *@mail.aaronlewis.online · delivered to ${resolved.mailbox}.`;
+ form.elements.name.value = title;
+ form.elements.email.value = email;
+ form.elements.email.readOnly = true;
+ form.elements.area.value = resolved.area;
+ form.elements.destination.value = resolved.destination;
+ form.elements.canSend.checked = !!resolved.canSend;
+ form.elements.paused.checked = !!resolved.paused;
+ $('#addressDomainHint').textContent = 'Saving creates a rule just for this one-off address.';
+ $('#copyAddressButton').hidden = false;
+ if(!$('#editAddressDialog').open) $('#editAddressDialog').showModal();
+}
+function openAddress(id=null){
+ editingAddress=id;editingDraftEmail=null;const a=addr(id);const form=$('#addressForm');form.reset();
+ const kindNote = a ? (a.kind==='mailbox'?'Migadu mailbox':a.kind==='wildcard'?`Subdomain wildcard → ${a.mailbox}`:`Alias → ${a.mailbox}`) : 'Creates a one-off address under *@mail.aaronlewis.online or tracks an existing alias.';
+ $('#editAddressTitle').textContent=a?a.name:'One address, one purpose';
+ $('#editAddressCaption').textContent=kindNote;
+ form.elements.name.value=a?.name||'';
+ form.elements.email.value=a?.email||'';
+ form.elements.email.type=a?.kind==='wildcard'?'text':'email';
+ form.elements.email.readOnly=!!a;
+ form.elements.area.value=a?.area||(state.area==='all'?'personal':state.area);
+ form.elements.destination.value=a?.destination||'inbox';
+ form.elements.canSend.checked=a?!!a.canSend:true;
+ form.elements.paused.checked=!!a?.paused;
+ $('#addressDomainHint').textContent=a?(a.kind==='wildcard'?'Matches any address sent to @mail.aaronlewis.online.':'Your existing address stays the same.'):'Use anything@mail.aaronlewis.online (works immediately on Migadu) or an alias on aaronlewis.online.';
+ $('#copyAddressButton').hidden=!a||a.kind==='wildcard';
+ if(!$('#editAddressDialog').open)$('#editAddressDialog').showModal();
+}
+$('#addressForm').addEventListener('submit',e=>{
+ e.preventDefault();const f=e.currentTarget;const email=f.elements.email.value.trim();const exists=addresses.find(a=>a.email.toLowerCase()===email.toLowerCase()&&a.id!==editingAddress);
+ f.elements.email.setCustomValidity('');if(exists){f.elements.email.setCustomValidity('This address is already here.');f.elements.email.reportValidity();return}
+ const dom = email.split('@')[1]?.toLowerCase();
+ if(!editingAddress&&!['mail.aaronlewis.online','aaronlewis.online'].includes(dom)){f.elements.email.setCustomValidity('Use @mail.aaronlewis.online or @aaronlewis.online in this preview.');f.elements.email.reportValidity();return}
+ const data={name:f.elements.name.value.trim(),email,area:f.elements.area.value,destination:f.elements.destination.value,canSend:f.elements.canSend.checked,paused:f.elements.paused.checked};
+ if(!data.name)return;
+ if(editingAddress){
+  Object.assign(addr(editingAddress),data);
+ }else{
+  const isSub = dom === 'mail.aaronlewis.online';
+  const mailbox = data.area === 'work' && !isSub ? 'work@aaronlewis.online' : 'mail@aaronlewis.online';
+  addresses.push({id:'a-'+Date.now(),...data,mailbox,kind:isSub?'override':'alias'});
+ }
+ editingDraftEmail=null;
+ $('#editAddressDialog').close();renderAddresses();render();toast(editingAddress?'Address preferences saved.':'Address saved to this preview.');
+});
+$('#addressForm').elements.email.addEventListener('input',e=>e.target.setCustomValidity(''));
+$('#copyAddressButton').onclick=async()=>{const email=$('#addressForm').elements.email.value;try{if(!navigator.clipboard)throw new Error('Clipboard unavailable');await navigator.clipboard.writeText(email);toast('Address copied.')}catch{const input=$('#addressForm').elements.email;input.focus();input.select();toast('Select and copy this address with your keyboard.')}};
+$('#addAddressButton').onclick=()=>openAddress();
+$('#addressesButton').onclick=()=>{closeSidebar();renderAddresses();$('#addressDialog').showModal()};
+function renderRequests(){
+ const list=requests.filter(inArea);$('#requestBody').innerHTML=list.length?list.map(q=>`<article class="request-card"><div class="request-person">${esc(q.sender)}</div><div class="request-address">${esc(q.email)} → <button class="address-button" data-req-addr="${esc(q.deliveredTo)}">${esc(q.deliveredTo)}</button></div><h3 class="request-subject">${esc(q.subject)}</h3><p class="request-excerpt">${esc(q.excerpt)}</p><div class="request-actions"><button class="primary" data-request="${q.id}" data-to="inbox">Let them in</button><button class="secondary" data-request="${q.id}" data-to="reading">Keep in Reading</button><button class="text-button" data-request="${q.id}" data-to="archive">Not now</button></div><p class="request-scope">Just this sender, at this address. Other addresses aren’t affected.</p></article>`).join(''):'<div class="empty-small">All done. No new senders waiting.</div>';
+ $('#requestBody').querySelectorAll('[data-req-addr]').forEach(b=>b.onclick=()=>{ $('#requestDialog').close(); openAddressForEmail(b.dataset.reqAddr); });
+ $('#requestBody').querySelectorAll('[data-request]').forEach(b=>b.onclick=()=>{
+ const index=requests.findIndex(q=>q.id===b.dataset.request),q=requests[index];if(!q)return;requests.splice(index,1);const id='screened-'+q.id;
+ messages.unshift({id,deliveredTo:q.deliveredTo,view:b.dataset.to,sender:q.sender,email:q.email,time:'Now',date:'Today',subject:q.subject,preview:q.excerpt,body:[q.excerpt],unread:true});
+ renderRequests();render();toast(b.dataset.to==='archive'?'Kept in Archive.':`Moved to ${views[b.dataset.to]}.`,'Undo',()=>{const i=messages.findIndex(m=>m.id===id);if(i!==-1)messages.splice(i,1);requests.splice(index,0,q);renderRequests();render()});
+ });
+}
+function openCompose(){
+ const area=state.area==='all'?'personal':state.area;const defaultFrom=addresses.find(a=>a.area===area&&a.canSend&&a.kind!=='wildcard')?.email||'mail@aaronlewis.online';
+ $('#composeFrom').innerHTML=sendIdentityOptions(composeDraft?.from||defaultFrom);
+ $('#composeTo').value=composeDraft?.to||'';$('#composeSubject').value=composeDraft?.subject||'';$('#composeText').value=composeDraft?.text||'';
+ closeSidebar();$('#composeDialog').showModal();$('#composeTo').focus();
+}
+function captureCompose(){composeDraft={from:$('#composeFrom').value,to:$('#composeTo').value,subject:$('#composeSubject').value,text:$('#composeText').value}}
+$('#composeForm').addEventListener('input',captureCompose);
+$('#composeButton').onclick=openCompose;
+$('#composeForm').addEventListener('submit',e=>{e.preventDefault();captureCompose();const draft={...composeDraft};queueSend(draft,()=>{composeDraft=draft;openCompose()});$('#composeDialog').close();composeDraft=null;$('#composeForm').reset()});
+$('#search').addEventListener('input',e=>{saveReply();state.query=e.target.value.trim();state.replyOpen=false;state.mobileReading=false;render()});
+$('#helpButton').onclick=()=>$('#helpDialog').showModal();
+$('#mobileMenu').onclick=()=>{$('#sidebar').classList.add('open');$('#sidebarScrim').classList.add('open');$('#mobileMenu').setAttribute('aria-expanded','true')};$('#sidebarScrim').onclick=closeSidebar;
+$('[data-later]')?.closest('.dialog-body').querySelectorAll('[data-later]').forEach(b=>b.onclick=()=>{const m=messages.find(m=>m.id===reminderTarget);if(!m)return;const previous=m.reminder;m.reminder=b.dataset.later;$('#laterDialog').close();saveReply();const oldView=m.view;m.view='later';state.replyOpen=false;render();toast('Moved to Later.','Undo',()=>{m.view=oldView;m.reminder=previous;state.view=oldView;state.selected=m.id;render()})});
+for(const button of document.querySelectorAll('[data-close]'))button.onclick=()=>document.getElementById(button.dataset.close).close();
+for(const dialog of document.querySelectorAll('dialog'))dialog.addEventListener('click',e=>{if(e.target!==dialog)return;const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()});
+document.addEventListener('keydown',e=>{
+ const typing=['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName);
+ if(e.key==='Escape'){closeSidebar();return}
+ if(document.querySelector('dialog[open]'))return;
+ if((e.metaKey||e.ctrlKey)&&e.key==='Enter'&&$('#replyText')===document.activeElement){e.preventDefault();$('#sendReply').click();return}
+ if(typing||e.metaKey||e.ctrlKey||e.altKey)return;
+ if(e.key==='/'){e.preventDefault();$('#search').focus();return}
+ if(e.key==='c'){e.preventDefault();openCompose();return}
+ if(e.key==='?'){$('#helpDialog').showModal();return}
+ const list=visible(),index=list.findIndex(m=>m.id===state.selected);
+ if(['j','k'].includes(e.key)&&list.length){e.preventDefault();saveReply();state.selected=list[Math.max(0,Math.min(list.length-1,index+(e.key==='j'?1:-1)))].id;selectedMessage().unread=false;state.replyOpen=false;render();$(`[data-message="${state.selected}"]`)?.scrollIntoView({block:'nearest'})}
+ if(e.key==='e'&&selectedMessage()){e.preventDefault();moveMessage(state.selected,'archive','Archived')}
+ if(e.key==='r'&&selectedMessage()?.view!=='sent'){e.preventDefault();state.mobileReading=true;$('#workspace').classList.add('mobile-reading');openReply()}
+});
+// Reuse the same artwork without a second source, duplicate title IDs, or animation restarts on navigation.
+const mobileMark = $('.brand-mark .letterbox-mark').cloneNode(true);
+mobileMark.querySelector('title')?.remove();
+mobileMark.querySelector('style')?.remove();
+mobileMark.removeAttribute('aria-labelledby');
+mobileMark.removeAttribute('role');
+mobileMark.setAttribute('aria-hidden','true');
+mobileMark.setAttribute('focusable','false');
+$('#mobileMenu').append(mobileMark);
+render();
+</script>
+</body>
+</html>
