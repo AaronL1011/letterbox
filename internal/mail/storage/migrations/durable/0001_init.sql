@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS address_rules (
 	owner_id                 TEXT NOT NULL,
 	account_id               TEXT NOT NULL,
 	match_kind               TEXT NOT NULL, -- exact | wildcard_domain | plus_tag
-	pattern                  TEXT NOT NULL, -- e.g. dev@aaronlewis.online or *@mail.aaronlewis.online
+	pattern                  TEXT NOT NULL, -- e.g. dev@example.com or *@mail.example.com
 	is_override              INTEGER NOT NULL DEFAULT 0,
 	friendly_name            TEXT NOT NULL,
 	area_id                  TEXT NOT NULL,

@@ -77,11 +77,11 @@ templ mailDialogs(data pageData) {
 			<div class="lb-dialog-body">
 				<label class="lb-field">
 					<span class="lb-field-label">Name</span>
-					<input name="friendly_name" id="addrName" required placeholder="e.g. Airbnb"/>
+					<input name="friendly_name" id="addrName" required placeholder="e.g. Travel"/>
 				</label>
 				<label class="lb-field">
 					<span class="lb-field-label">Email address</span>
-					<input name="pattern" id="addrEmail" required placeholder="e.g. airbnb@mail.aaronlewis.online"/>
+					<input name="pattern" id="addrEmail" required placeholder="e.g. travel@mail.example.com"/>
 					<small id="addressDomainHint"></small>
 				</label>
 				if len(data.Accounts) > 1 {

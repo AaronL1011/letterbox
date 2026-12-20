@@ -15,7 +15,7 @@ templ mailShell(data pageData) {
 			<aside class="lb-sidebar" id="sidebar" aria-label="Mail navigation">
 				<a class="lb-brand" href="/">
 					<span class="lb-brand-mark" aria-hidden="true">
-						@letterboxMark()
+						@letterboxMark(data.Mark)
 					</span>
 					<span>letterbox</span>
 				</a>
@@ -84,7 +84,7 @@ templ mailShell(data pageData) {
 						aria-controls="sidebar"
 						aria-expanded="false"
 					>
-						@letterboxMark()
+						@letterboxMark(data.Mark)
 					</button>
 					<div class="lb-header-title">
 						<div class="lb-title-row">
@@ -529,31 +529,28 @@ templ navIcon(name string) {
 	</svg>
 }
 
-// letterboxMark renders the red pixel mailbox (40x36, box only, in sync with design/letterbox-mark.svg).
-templ letterboxMark() {
-	<svg xmlns="http://www.w3.org/2000/svg" class="letterbox-mark" width="40" height="36" viewBox="0 0 36 32" aria-hidden="true">
-		<g class="mailbox-body">
-			<path fill="#ac392b" d="M12 2h17v2h3v4h2v15H7V8h2V4h3z"></path>
-			<path fill="#df6248" d="M12 2h17v2h3v3H20V4h-8z"></path>
-			<path fill="#c94b35" d="M20 7h12v1h2v13H22V8h-2z"></path>
-			<path fill="#973126" d="M7 21h27v2H7z"></path>
-			<path fill="#933026" d="M27 6h2v13h-2z"></path>
-			<path fill="#ee7658" d="M27 4h6v4h-6z"></path>
-			<path fill="#e9a28a" d="M27 4h6v1h-6z"></path>
-			<path fill="#752c25" d="M8 21V8h2V5h3V3h4v2h3v3h1v13z"></path>
-			<path fill="#512923" d="M10 20V9h2V6h5v3h2v11z"></path>
-			<path fill="#f5e6cd" d="M10 17h9v3h-9z"></path>
-			<path fill="#d2b999" d="M10 17h2v1h2v1h2v-1h3v-1h-9z"></path>
-			<g class="mailbox-door">
-				<path fill="#b43c2d" d="M7 22V8h2V4h3V2h5v2h3v4h2v14z"></path>
-				<path fill="#d9563d" d="M9 20V8h2V5h3V4h2v2h2v3h2v11z"></path>
-				<path fill="#ed8a68" d="M11 5h6v1h-6zM9 8h1v10H9z"></path>
-				<path fill="#7e2e25" d="M12 8h5v2h-5z"></path>
-				<path fill="#a53a2a" d="M7 20h15v2H7z"></path>
-			</g>
-			<path fill="#f08a68" d="M8 21h13v1H8z"></path>
-		</g>
-	</svg>
+// Give the resting poses distinct cache keys: Chromium can reuse the previous
+// SVG fragment (including its animation) when htmx inserts a new picture.
+templ letterboxMark(mark markState) {
+	{{ icon := ui.Asset(ctx, "root/icon.svg") }}
+	{{ still, entrance := "?pose=full#still", "#entrance" }}
+	if !mark.HasMail {
+		{{ still, entrance = "?pose=empty#empty", "#entrance-empty" }}
+	}
+	<picture class="letterbox-mark">
+		if mark.Animate {
+			<source media="(prefers-reduced-motion: no-preference)" srcset={ icon + entrance }/>
+		}
+		<img src={ icon + still } width="40" height="36" alt=""/>
+	</picture>
+}
+
+// Refresh both marks alongside the live list, without replaying the entrance.
+templ listRefresh(data pageData) {
+	@messageList(data)
+	<span hx-swap-oob="innerHTML:.lb-brand-mark, #mobileMenu">
+		@letterboxMark(markState{HasMail: data.Mark.HasMail})
+	</span>
 }
 
 func boolPageAttr(b bool) string {

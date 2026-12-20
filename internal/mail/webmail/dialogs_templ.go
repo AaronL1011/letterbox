@@ -174,7 +174,7 @@ func mailDialogs(data pageData) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<header class=\"lb-dialog-head\"><div><h2 id=\"editAddressTitle\">Address details</h2><p id=\"editAddressCaption\"></p></div><button type=\"button\" class=\"lb-square-button\" data-close-dialog=\"editAddressDialog\" aria-label=\"Close address details\">×</button></header><div class=\"lb-dialog-body\"><label class=\"lb-field\"><span class=\"lb-field-label\">Name</span> <input name=\"friendly_name\" id=\"addrName\" required placeholder=\"e.g. Airbnb\"></label> <label class=\"lb-field\"><span class=\"lb-field-label\">Email address</span> <input name=\"pattern\" id=\"addrEmail\" required placeholder=\"e.g. airbnb@mail.aaronlewis.online\"> <small id=\"addressDomainHint\"></small></label> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<header class=\"lb-dialog-head\"><div><h2 id=\"editAddressTitle\">Address details</h2><p id=\"editAddressCaption\"></p></div><button type=\"button\" class=\"lb-square-button\" data-close-dialog=\"editAddressDialog\" aria-label=\"Close address details\">×</button></header><div class=\"lb-dialog-body\"><label class=\"lb-field\"><span class=\"lb-field-label\">Name</span> <input name=\"friendly_name\" id=\"addrName\" required placeholder=\"e.g. Travel\"></label> <label class=\"lb-field\"><span class=\"lb-field-label\">Email address</span> <input name=\"pattern\" id=\"addrEmail\" required placeholder=\"e.g. travel@mail.example.com\"> <small id=\"addressDomainHint\"></small></label> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

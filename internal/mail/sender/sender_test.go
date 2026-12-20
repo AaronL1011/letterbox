@@ -66,7 +66,7 @@ func setupSenderHarness(t *testing.T) (*storage.Store, *accounts.Store, *address
 	}
 	probe, _ := (stubTester{}).Test(ctx, accounts.Account{}, "")
 	acct, err := accts.Create(ctx, ownerID, accounts.CreateInput{
-		PrimaryEmail:   "mail@aaronlewis.online",
+		PrimaryEmail:   "mail@example.com",
 		Password:       "pw-secret",
 		IMAPHost:       "imap.migadu.com",
 		IMAPPort:       993,
@@ -87,7 +87,7 @@ func setupSenderHarness(t *testing.T) (*storage.Store, *accounts.Store, *address
 	if _, err := addrs.UpsertRule(ctx, addresses.Rule{
 		OwnerID:            ownerID,
 		AccountID:          acct.ID,
-		Pattern:            "*@mail.aaronlewis.online",
+		Pattern:            "*@mail.example.com",
 		FriendlyName:       "Mail subdomain",
 		AreaID:             areas[0].ID,
 		DefaultDestination: addresses.DestInbox,
@@ -98,7 +98,7 @@ func setupSenderHarness(t *testing.T) (*storage.Store, *accounts.Store, *address
 	if _, err := addrs.UpsertRule(ctx, addresses.Rule{
 		OwnerID:            ownerID,
 		AccountID:          acct.ID,
-		Pattern:            "read@aaronlewis.online",
+		Pattern:            "read@example.com",
 		FriendlyName:       "Reading",
 		AreaID:             areas[0].ID,
 		DefaultDestination: addresses.DestReading,
@@ -126,7 +126,7 @@ func TestSenderWildcardSendAndAppendSent(t *testing.T) {
 	}
 
 	op, err := mgr.QueueSend(ctx, ownerID, sender.SendInput{
-		FromAddress: "airbnb@mail.aaronlewis.online",
+		FromAddress: "travel@mail.example.com",
 		ToRaw:       "Host <host@example.org>",
 		CcRaw:       "partner@example.org",
 		BccRaw:      "secret@example.org",
@@ -154,11 +154,11 @@ func TestSenderWildcardSendAndAppendSent(t *testing.T) {
 		t.Fatal("expected OnSent callback to fire")
 	}
 
-	if len(tr.sentFrom) != 1 || tr.sentFrom[0] != "airbnb@mail.aaronlewis.online" {
-		t.Fatalf("sentFrom = %v, want [airbnb@mail.aaronlewis.online]", tr.sentFrom)
+	if len(tr.sentFrom) != 1 || tr.sentFrom[0] != "travel@mail.example.com" {
+		t.Fatalf("sentFrom = %v, want [travel@mail.example.com]", tr.sentFrom)
 	}
-	if tr.sentUser[0] != "mail@aaronlewis.online" {
-		t.Fatalf("SMTP auth username = %q, want parent mailbox mail@aaronlewis.online", tr.sentUser[0])
+	if tr.sentUser[0] != "mail@example.com" {
+		t.Fatalf("SMTP auth username = %q, want parent mailbox mail@example.com", tr.sentUser[0])
 	}
 	if len(tr.sentRcpt[0]) != 3 {
 		t.Fatalf("RCPT TO should include To+Cc+Bcc, got %v", tr.sentRcpt[0])
@@ -182,7 +182,7 @@ func TestSenderUndoRestoresDraftBeforeSubmission(t *testing.T) {
 
 	op, err := mgr.QueueSend(ctx, ownerID, sender.SendInput{
 		DraftID:     "drf-keep",
-		FromAddress: "mail@aaronlewis.online",
+		FromAddress: "mail@example.com",
 		ToRaw:       "friend@example.org",
 		BccRaw:      "hidden@example.org",
 		Subject:     "Wait a second",
@@ -220,7 +220,7 @@ func TestSenderRejectsReceiveOnlyAndNeverSilentlyFallsBackOnSMTP553(t *testing.T
 
 	// 1. Receive-only address rejected before queueing.
 	if _, err := mgr.QueueSend(ctx, ownerID, sender.SendInput{
-		FromAddress: "read@aaronlewis.online",
+		FromAddress: "read@example.com",
 		ToRaw:       "editor@example.org",
 		Subject:     "Reply",
 		BodyText:    "Hi",
@@ -232,7 +232,7 @@ func TestSenderRejectsReceiveOnlyAndNeverSilentlyFallsBackOnSMTP553(t *testing.T
 	tr.smtpErr = errors.New("553 5.7.1 Sender address rejected: not owned by user")
 	op, err := mgr.QueueSend(ctx, ownerID, sender.SendInput{
 		DraftID:     "drf-553",
-		FromAddress: "airbnb@mail.aaronlewis.online",
+		FromAddress: "travel@mail.example.com",
 		ToRaw:       "host@example.org",
 		Subject:     "Booking",
 		BodyText:    "Important message text",
@@ -251,7 +251,7 @@ func TestSenderRejectsReceiveOnlyAndNeverSilentlyFallsBackOnSMTP553(t *testing.T
 	if got.Status != "failed" || !strings.Contains(got.LastError, "553 5.7.1") {
 		t.Fatalf("expected failed with exact SMTP error, got %+v", got)
 	}
-	if len(tr.sentFrom) != 1 || tr.sentFrom[0] != "airbnb@mail.aaronlewis.online" {
+	if len(tr.sentFrom) != 1 || tr.sentFrom[0] != "travel@mail.example.com" {
 		t.Fatalf("must never silently retry with fallback From; sentFrom=%v", tr.sentFrom)
 	}
 	draft, err := st.GetDraft(ctx, ownerID, "drf-553")

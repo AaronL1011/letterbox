@@ -46,7 +46,7 @@ func TestCacheResetPreservesDurableIntentSecretsAndBlobs(t *testing.T) {
 		ID:          "draft-1",
 		OwnerID:     "owner-1",
 		AccountID:   "acc-personal",
-		FromAddress: "airbnb@mail.aaronlewis.online",
+		FromAddress: "travel@mail.example.com",
 		ToJSON:      `["host@example.org"]`,
 		Subject:     "Re: Check-in details",
 		BodyText:    "Thanks Claire, see you Friday!",
@@ -59,9 +59,9 @@ func TestCacheResetPreservesDurableIntentSecretsAndBlobs(t *testing.T) {
 		LocalMsgID:            "msg-1",
 		OwnerID:               "owner-1",
 		AccountID:             "acc-personal",
-		SenderName:            "Katoomba Cabin",
+		SenderName:            "Lakeside Cabin",
 		SenderEmail:           "host@example.org",
-		DeliveredTo:           "airbnb@mail.aaronlewis.online",
+		DeliveredTo:           "travel@mail.example.com",
 		AttributionConfidence: "verified_envelope",
 		AreaID:                "personal",
 		View:                  "inbox",
@@ -113,7 +113,7 @@ func TestCacheResetPreservesDurableIntentSecretsAndBlobs(t *testing.T) {
 	defer func() { _ = reopened.Close() }()
 
 	draft, err := reopened.GetDraft(ctx, "owner-1", "draft-1")
-	if err != nil || draft.FromAddress != "airbnb@mail.aaronlewis.online" {
+	if err != nil || draft.FromAddress != "travel@mail.example.com" {
 		t.Fatalf("draft did not survive cache reset + restart: %+v err=%v", draft, err)
 	}
 	if _, err := reopened.GetDraft(ctx, "owner-2", "draft-1"); !errors.Is(err, sql.ErrNoRows) {

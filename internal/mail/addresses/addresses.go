@@ -50,7 +50,7 @@ type Rule struct {
 	OwnerID               string
 	AccountID             string
 	MatchKind             string // exact | wildcard_domain | plus_tag
-	Pattern               string // normalized lowercase, e.g. dev@aaronlewis.online or *@mail.aaronlewis.online
+	Pattern               string // normalized lowercase, e.g. dev@example.com or *@mail.example.com
 	IsOverride            bool
 	FriendlyName          string
 	AreaID                string
@@ -324,9 +324,9 @@ func (s *Store) DeleteRule(ctx context.Context, ownerID, ruleID string) error {
 // --- Pure resolution & delivery attribution logic ---
 
 // NormalizePattern validates and classifies an address pattern:
-//   - "*@mail.aaronlewis.online" -> wildcard_domain
-//   - "mail+*@aaronlewis.online" -> plus_tag
-//   - "dev@aaronlewis.online"    -> exact
+//   - "*@mail.example.com" -> wildcard_domain
+//   - "mail+*@example.com" -> plus_tag
+//   - "dev@example.com"    -> exact
 func NormalizePattern(raw string) (pattern, kind string, err error) {
 	p := strings.ToLower(strings.TrimSpace(raw))
 	at := strings.LastIndexByte(p, '@')

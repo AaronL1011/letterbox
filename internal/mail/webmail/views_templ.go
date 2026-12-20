@@ -63,7 +63,7 @@ func mailShell(data pageData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = letterboxMark().Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = letterboxMark(data.Mark).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -265,7 +265,7 @@ func mailShell(data pageData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = letterboxMark().Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = letterboxMark(data.Mark).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2274,8 +2274,9 @@ func navIcon(name string) templ.Component {
 	})
 }
 
-// letterboxMark renders the red pixel mailbox (40x36, box only, in sync with design/letterbox-mark.svg).
-func letterboxMark() templ.Component {
+// Give the resting poses distinct cache keys: Chromium can reuse the previous
+// SVG fragment (including its animation) when htmx inserts a new picture.
+func letterboxMark(mark markState) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -2292,7 +2293,86 @@ func letterboxMark() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 228, "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"letterbox-mark\" width=\"40\" height=\"36\" viewBox=\"0 0 36 32\" aria-hidden=\"true\"><g class=\"mailbox-body\"><path fill=\"#ac392b\" d=\"M12 2h17v2h3v4h2v15H7V8h2V4h3z\"></path> <path fill=\"#df6248\" d=\"M12 2h17v2h3v3H20V4h-8z\"></path> <path fill=\"#c94b35\" d=\"M20 7h12v1h2v13H22V8h-2z\"></path> <path fill=\"#973126\" d=\"M7 21h27v2H7z\"></path> <path fill=\"#933026\" d=\"M27 6h2v13h-2z\"></path> <path fill=\"#ee7658\" d=\"M27 4h6v4h-6z\"></path> <path fill=\"#e9a28a\" d=\"M27 4h6v1h-6z\"></path> <path fill=\"#752c25\" d=\"M8 21V8h2V5h3V3h4v2h3v3h1v13z\"></path> <path fill=\"#512923\" d=\"M10 20V9h2V6h5v3h2v11z\"></path> <path fill=\"#f5e6cd\" d=\"M10 17h9v3h-9z\"></path> <path fill=\"#d2b999\" d=\"M10 17h2v1h2v1h2v-1h3v-1h-9z\"></path> <g class=\"mailbox-door\"><path fill=\"#b43c2d\" d=\"M7 22V8h2V4h3V2h5v2h3v4h2v14z\"></path> <path fill=\"#d9563d\" d=\"M9 20V8h2V5h3V4h2v2h2v3h2v11z\"></path> <path fill=\"#ed8a68\" d=\"M11 5h6v1h-6zM9 8h1v10H9z\"></path> <path fill=\"#7e2e25\" d=\"M12 8h5v2h-5z\"></path> <path fill=\"#a53a2a\" d=\"M7 20h15v2H7z\"></path></g> <path fill=\"#f08a68\" d=\"M8 21h13v1H8z\"></path></g></svg>")
+		icon := ui.Asset(ctx, "root/icon.svg")
+		still, entrance := "?pose=full#still", "#entrance"
+		if !mark.HasMail {
+			still, entrance = "?pose=empty#empty", "#entrance-empty"
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 228, "<picture class=\"letterbox-mark\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if mark.Animate {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 229, "<source media=\"(prefers-reduced-motion: no-preference)\" srcset=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var119 string
+			templ_7745c5c3_Var119, templ_7745c5c3_Err = templruntime.NewAttributeExpression(icon + entrance).ResolveSrcset(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/mail/webmail/views.templ`, Line: 542, Col: 83}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var119)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 230, "\"> ")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 231, "<img src=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var120 string
+		templ_7745c5c3_Var120, templ_7745c5c3_Err = templruntime.NewAttributeExpression(icon + still).ResolveURL(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/mail/webmail/views.templ`, Line: 544, Col: 25}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var120)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 232, "\" width=\"40\" height=\"36\" alt=\"\"></picture>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
+// Refresh both marks alongside the live list, without replaying the entrance.
+func listRefresh(data pageData) templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
+		templ_7745c5c3_Err = messageList(data).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 233, "<span hx-swap-oob=\"innerHTML:.lb-brand-mark, #mobileMenu\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = letterboxMark(markState{HasMail: data.Mark.HasMail}).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 234, "</span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

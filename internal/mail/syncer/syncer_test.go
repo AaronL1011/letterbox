@@ -190,7 +190,7 @@ func TestSyncTwoMigaduAccountsAttributionIdempotencyAndUIDValidityReset(t *testi
 	personalArea, workArea := areas[0], areas[1]
 
 	personalAcct, err := acctStore.Create(ctx, "owner-1", accounts.CreateInput{
-		Name: "Personal", PrimaryEmail: "mail@aaronlewis.online", Password: "pw1",
+		Name: "Personal", PrimaryEmail: "mail@example.com", Password: "pw1",
 		IMAPHost: "imap.migadu.com", IMAPPort: 993, SMTPHost: "smtp.migadu.com", SMTPPort: 465,
 		AppendSent: true, ArchiveMailbox: "Archive", SentMailbox: "Sent", AreaID: personalArea.ID,
 	}, accounts.ProbeResult{SupportsIDLE: true, ArchiveMailbox: "Archive", SentMailbox: "Sent"})
@@ -199,7 +199,7 @@ func TestSyncTwoMigaduAccountsAttributionIdempotencyAndUIDValidityReset(t *testi
 	}
 
 	workAcct, err := acctStore.Create(ctx, "owner-1", accounts.CreateInput{
-		Name: "Work", PrimaryEmail: "work@aaronlewis.online", Password: "pw2",
+		Name: "Work", PrimaryEmail: "work@example.com", Password: "pw2",
 		IMAPHost: "imap.migadu.com", IMAPPort: 993, SMTPHost: "smtp.migadu.com", SMTPPort: 465,
 		AppendSent: true, ArchiveMailbox: "Archive", SentMailbox: "Sent", AreaID: workArea.ID,
 	}, accounts.ProbeResult{SupportsIDLE: true, ArchiveMailbox: "Archive", SentMailbox: "Sent"})
@@ -209,10 +209,10 @@ func TestSyncTwoMigaduAccountsAttributionIdempotencyAndUIDValidityReset(t *testi
 
 	// Add Migadu aliases + wildcard subdomain rule.
 	for _, r := range []addresses.Rule{
-		{OwnerID: "owner-1", AccountID: personalAcct.ID, Pattern: "read@aaronlewis.online", FriendlyName: "Reading", AreaID: personalArea.ID, DefaultDestination: addresses.DestReading, SendPolicy: addresses.SendDisabled},
-		{OwnerID: "owner-1", AccountID: personalAcct.ID, Pattern: "shopping@aaronlewis.online", FriendlyName: "Shopping", AreaID: personalArea.ID, DefaultDestination: addresses.DestReceipts, SendPolicy: addresses.SendDisabled},
-		{OwnerID: "owner-1", AccountID: personalAcct.ID, Pattern: "*@mail.aaronlewis.online", FriendlyName: "Mail subdomain", AreaID: personalArea.ID, DefaultDestination: addresses.DestInbox, SendPolicy: addresses.SendViaMailbox},
-		{OwnerID: "owner-1", AccountID: workAcct.ID, Pattern: "dev@aaronlewis.online", FriendlyName: "Dev", AreaID: workArea.ID, DefaultDestination: addresses.DestInbox, SendPolicy: addresses.SendViaIdentity},
+		{OwnerID: "owner-1", AccountID: personalAcct.ID, Pattern: "read@example.com", FriendlyName: "Reading", AreaID: personalArea.ID, DefaultDestination: addresses.DestReading, SendPolicy: addresses.SendDisabled},
+		{OwnerID: "owner-1", AccountID: personalAcct.ID, Pattern: "shopping@example.com", FriendlyName: "Shopping", AreaID: personalArea.ID, DefaultDestination: addresses.DestReceipts, SendPolicy: addresses.SendDisabled},
+		{OwnerID: "owner-1", AccountID: personalAcct.ID, Pattern: "*@mail.example.com", FriendlyName: "Mail subdomain", AreaID: personalArea.ID, DefaultDestination: addresses.DestInbox, SendPolicy: addresses.SendViaMailbox},
+		{OwnerID: "owner-1", AccountID: workAcct.ID, Pattern: "dev@example.com", FriendlyName: "Dev", AreaID: workArea.ID, DefaultDestination: addresses.DestInbox, SendPolicy: addresses.SendViaIdentity},
 	} {
 		if _, err := addrStore.UpsertRule(ctx, r); err != nil {
 			t.Fatal(err)
@@ -224,14 +224,14 @@ func TestSyncTwoMigaduAccountsAttributionIdempotencyAndUIDValidityReset(t *testi
 			"INBOX": {
 				uidValidity: 100,
 				msgs: map[uint32]RemoteMessage{
-					1: {UID: 1, Flags: nil, InternalDate: time.Now(), Raw: []byte("Delivered-To: read@aaronlewis.online\r\nFrom: Stratechery <ben@stratechery.com>\r\nTo: read@aaronlewis.online\r\nSubject: Weekly Essay\r\nMessage-ID: <essay-1@stratechery.com>\r\n\r\nLong essay about platforms.")},
-					2: {UID: 2, Flags: nil, InternalDate: time.Now(), Raw: []byte("Delivered-To: airbnb@mail.aaronlewis.online\r\nFrom: Airbnb <auto@airbnb.com>\r\nTo: airbnb@mail.aaronlewis.online\r\nSubject: Kyoto booking\r\nMessage-ID: <kyoto-1@airbnb.com>\r\n\r\nConfirmed stay.")},
+					1: {UID: 1, Flags: nil, InternalDate: time.Now(), Raw: []byte("Delivered-To: read@example.com\r\nFrom: Stratechery <ben@stratechery.com>\r\nTo: read@example.com\r\nSubject: Weekly Essay\r\nMessage-ID: <essay-1@stratechery.com>\r\n\r\nLong essay about platforms.")},
+					2: {UID: 2, Flags: nil, InternalDate: time.Now(), Raw: []byte("Delivered-To: travel@mail.example.com\r\nFrom: Travel <auto@travel.example>\r\nTo: travel@mail.example.com\r\nSubject: Lakeside booking\r\nMessage-ID: <lakeside-1@travel.example>\r\n\r\nConfirmed stay.")},
 				},
 			},
 			"Sent": {
 				uidValidity: 200,
 				msgs: map[uint32]RemoteMessage{
-					10: {UID: 10, Flags: []string{`\Seen`}, InternalDate: time.Now(), Raw: []byte("From: airbnb@mail.aaronlewis.online\r\nTo: host@airbnb.com\r\nSubject: Re: Kyoto booking\r\nIn-Reply-To: <kyoto-1@airbnb.com>\r\nMessage-ID: <reply-1@mail.aaronlewis.online>\r\n\r\nThanks, arriving at 4pm!")},
+					10: {UID: 10, Flags: []string{`\Seen`}, InternalDate: time.Now(), Raw: []byte("From: travel@mail.example.com\r\nTo: host@travel.example\r\nSubject: Re: Lakeside booking\r\nIn-Reply-To: <lakeside-1@travel.example>\r\nMessage-ID: <reply-1@mail.example.com>\r\n\r\nThanks, arriving at 4pm!")},
 				},
 			},
 		},
@@ -241,15 +241,15 @@ func TestSyncTwoMigaduAccountsAttributionIdempotencyAndUIDValidityReset(t *testi
 			"INBOX": {
 				uidValidity: 300,
 				msgs: map[uint32]RemoteMessage{
-					5: {UID: 5, Flags: nil, InternalDate: time.Now(), Raw: []byte("Delivered-To: dev@aaronlewis.online\r\nFrom: CI Bot <ci@github.com>\r\nTo: dev@aaronlewis.online\r\nSubject: Build green\r\nMessage-ID: <ci-5@github.com>\r\n\r\nAll tests passed.")},
+					5: {UID: 5, Flags: nil, InternalDate: time.Now(), Raw: []byte("Delivered-To: dev@example.com\r\nFrom: CI Bot <ci@github.com>\r\nTo: dev@example.com\r\nSubject: Build green\r\nMessage-ID: <ci-5@github.com>\r\n\r\nAll tests passed.")},
 				},
 			},
 		},
 	}
 
 	fb := &fakeBackend{accounts: map[string]*fakeAccountData{
-		"mail@aaronlewis.online": personalData,
-		"work@aaronlewis.online": workData,
+		"mail@example.com": personalData,
+		"work@example.com": workData,
 	}}
 	mgr := NewManager(st, acctStore, addrStore, broker, fb, nil)
 
@@ -303,10 +303,10 @@ func TestSyncTwoMigaduAccountsAttributionIdempotencyAndUIDValidityReset(t *testi
 		return localID
 	}
 
-	kyotoLocalID := checkMsg("kyoto-1@airbnb.com", "airbnb@mail.aaronlewis.online", "inbox", personalArea.ID)
-	checkMsg("essay-1@stratechery.com", "read@aaronlewis.online", "reading", personalArea.ID)
-	checkMsg("reply-1@mail.aaronlewis.online", "airbnb@mail.aaronlewis.online", "sent", personalArea.ID)
-	checkMsg("ci-5@github.com", "dev@aaronlewis.online", "inbox", workArea.ID)
+	lakesideLocalID := checkMsg("lakeside-1@travel.example", "travel@mail.example.com", "inbox", personalArea.ID)
+	checkMsg("essay-1@stratechery.com", "read@example.com", "reading", personalArea.ID)
+	checkMsg("reply-1@mail.example.com", "travel@mail.example.com", "sent", personalArea.ID)
+	checkMsg("ci-5@github.com", "dev@example.com", "inbox", workArea.ID)
 
 	// Simulate UIDVALIDITY reset + \Seen flag update on personal INBOX.
 	personalData.mu.Lock()
@@ -322,18 +322,18 @@ func TestSyncTwoMigaduAccountsAttributionIdempotencyAndUIDValidityReset(t *testi
 		t.Fatal(err)
 	}
 
-	// local_msg_id for kyoto-1 must stay identical (via identity_ledger), unread must now be 0, total count still 4!
+	// local_msg_id for lakeside-1 must stay identical (via identity_ledger), unread must now be 0, total count still 4!
 	var count, unread int
 	var newLocalID string
 	_ = st.Cache().Read(ctx, func(tx *sql.Tx) error {
 		_ = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM messages WHERE owner_id = 'owner-1'`).Scan(&count)
-		return tx.QueryRowContext(ctx, `SELECT local_msg_id, unread FROM messages WHERE rfc_message_id = 'kyoto-1@airbnb.com'`).Scan(&newLocalID, &unread)
+		return tx.QueryRowContext(ctx, `SELECT local_msg_id, unread FROM messages WHERE rfc_message_id = 'lakeside-1@travel.example'`).Scan(&newLocalID, &unread)
 	})
 	if count != 4 {
 		t.Fatalf("expected 4 total messages after UIDVALIDITY reset (no duplicates), got %d", count)
 	}
-	if newLocalID != kyotoLocalID || unread != 0 {
-		t.Fatalf("UIDVALIDITY reset broke identity or flag sync: id=%s (want %s) unread=%d", newLocalID, kyotoLocalID, unread)
+	if newLocalID != lakesideLocalID || unread != 0 {
+		t.Fatalf("UIDVALIDITY reset broke identity or flag sync: id=%s (want %s) unread=%d", newLocalID, lakesideLocalID, unread)
 	}
 
 	// FTS5 search works locally!
@@ -377,7 +377,7 @@ func TestSyncerWritebackReadUnreadArchiveAndAutoPurgeGuard(t *testing.T) {
 		t.Fatal(err)
 	}
 	acct, err := acctStore.Create(ctx, "owner-1", accounts.CreateInput{
-		PrimaryEmail:   "mail@aaronlewis.online",
+		PrimaryEmail:   "mail@example.com",
 		Password:       "pw",
 		IMAPHost:       "imap.migadu.com",
 		IMAPPort:       993,
@@ -399,14 +399,14 @@ func TestSyncerWritebackReadUnreadArchiveAndAutoPurgeGuard(t *testing.T) {
 			"INBOX": {
 				uidValidity: 10,
 				msgs: map[uint32]RemoteMessage{
-					1: {UID: 1, Flags: nil, InternalDate: time.Now(), Raw: []byte("Delivered-To: mail@aaronlewis.online\r\nFrom: Alice <alice@example.org>\r\nTo: mail@aaronlewis.online\r\nSubject: Hello\r\nMessage-ID: <wb-1@example.org>\r\n\r\nBody text.")},
+					1: {UID: 1, Flags: nil, InternalDate: time.Now(), Raw: []byte("Delivered-To: mail@example.com\r\nFrom: Alice <alice@example.org>\r\nTo: mail@example.com\r\nSubject: Hello\r\nMessage-ID: <wb-1@example.org>\r\n\r\nBody text.")},
 				},
 			},
 			"Archive": {uidValidity: 20, msgs: map[uint32]RemoteMessage{}},
 		},
 	}
 	mgr := NewManager(st, acctStore, addrStore, nil, &fakeBackend{accounts: map[string]*fakeAccountData{
-		"mail@aaronlewis.online": data,
+		"mail@example.com": data,
 	}}, nil)
 
 	if _, err := mgr.SyncAccountOnce(ctx, acct); err != nil {
@@ -478,7 +478,7 @@ func TestSyncerM3ScreeningLaterTimersAndSparseMute(t *testing.T) {
 	personalArea := areas[0]
 
 	acct, err := acctStore.Create(ctx, "owner-1", accounts.CreateInput{
-		PrimaryEmail:   "mail@aaronlewis.online",
+		PrimaryEmail:   "mail@example.com",
 		Password:       "pw",
 		IMAPHost:       "imap.migadu.com",
 		IMAPPort:       993,
@@ -495,11 +495,11 @@ func TestSyncerM3ScreeningLaterTimersAndSparseMute(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Enable screening on primary mail@ and wildcard *@mail.aaronlewis.online;
+	// Enable screening on primary mail@ and wildcard *@mail.example.com;
 	// keep shopping@ -> receipts and read@ -> reading (must bypass screening!).
 	rules, _ := addrStore.ListRulesByAccount(ctx, "owner-1", acct.ID)
 	for _, r := range rules {
-		if r.Pattern == "mail@aaronlewis.online" {
+		if r.Pattern == "mail@example.com" {
 			r.ScreenNewSenders = true
 			if _, err := addrStore.UpsertRule(ctx, r); err != nil {
 				t.Fatal(err)
@@ -507,9 +507,9 @@ func TestSyncerM3ScreeningLaterTimersAndSparseMute(t *testing.T) {
 		}
 	}
 	for _, r := range []addresses.Rule{
-		{OwnerID: "owner-1", AccountID: acct.ID, MatchKind: addresses.MatchWildcardDomain, Pattern: "*@mail.aaronlewis.online", FriendlyName: "One-off services", AreaID: personalArea.ID, DefaultDestination: addresses.DestInbox, ScreenNewSenders: true, SendPolicy: addresses.SendViaMailbox},
-		{OwnerID: "owner-1", AccountID: acct.ID, MatchKind: addresses.MatchExact, Pattern: "shopping@aaronlewis.online", FriendlyName: "Shopping", AreaID: personalArea.ID, DefaultDestination: addresses.DestReceipts, ScreenNewSenders: true, SendPolicy: addresses.SendDisabled},
-		{OwnerID: "owner-1", AccountID: acct.ID, MatchKind: addresses.MatchExact, Pattern: "read@aaronlewis.online", FriendlyName: "Reading", AreaID: personalArea.ID, DefaultDestination: addresses.DestReading, ScreenNewSenders: true, SendPolicy: addresses.SendDisabled},
+		{OwnerID: "owner-1", AccountID: acct.ID, MatchKind: addresses.MatchWildcardDomain, Pattern: "*@mail.example.com", FriendlyName: "One-off services", AreaID: personalArea.ID, DefaultDestination: addresses.DestInbox, ScreenNewSenders: true, SendPolicy: addresses.SendViaMailbox},
+		{OwnerID: "owner-1", AccountID: acct.ID, MatchKind: addresses.MatchExact, Pattern: "shopping@example.com", FriendlyName: "Shopping", AreaID: personalArea.ID, DefaultDestination: addresses.DestReceipts, ScreenNewSenders: true, SendPolicy: addresses.SendDisabled},
+		{OwnerID: "owner-1", AccountID: acct.ID, MatchKind: addresses.MatchExact, Pattern: "read@example.com", FriendlyName: "Reading", AreaID: personalArea.ID, DefaultDestination: addresses.DestReading, ScreenNewSenders: true, SendPolicy: addresses.SendDisabled},
 	} {
 		if _, err := addrStore.UpsertRule(ctx, r); err != nil {
 			t.Fatal(err)
@@ -521,22 +521,22 @@ func TestSyncerM3ScreeningLaterTimersAndSparseMute(t *testing.T) {
 			"INBOX": {
 				uidValidity: 100,
 				msgs: map[uint32]RemoteMessage{
-					1: {UID: 1, InternalDate: time.Now(), Raw: []byte("Delivered-To: mail@aaronlewis.online\r\nFrom: Henrik <henrik@example.org>\r\nTo: mail@aaronlewis.online\r\nSubject: Hello\r\nMessage-ID: <s1@example.org>\r\n\r\nWant to chat?")},
-					2: {UID: 2, InternalDate: time.Now(), Raw: []byte("Delivered-To: trailpeak@mail.aaronlewis.online\r\nFrom: TrailPeak <offers@trailpeak.example>\r\nTo: trailpeak@mail.aaronlewis.online\r\nSubject: Clearance\r\nMessage-ID: <s2@example.org>\r\n\r\nBig sale!")},
-					3: {UID: 3, InternalDate: time.Now(), Raw: []byte("Delivered-To: shopping@aaronlewis.online\r\nFrom: Field Notes <orders@fieldnotes.example>\r\nTo: shopping@aaronlewis.online\r\nSubject: Order #2048\r\nMessage-ID: <s3@example.org>\r\n\r\nOn its way.")},
-					4: {UID: 4, InternalDate: time.Now(), Raw: []byte("Delivered-To: read@aaronlewis.online\r\nFrom: Dense Discovery <news@dense.example>\r\nTo: read@aaronlewis.online\r\nSubject: Issue 290\r\nMessage-ID: <s4@example.org>\r\n\r\nLong essay.")},
+					1: {UID: 1, InternalDate: time.Now(), Raw: []byte("Delivered-To: mail@example.com\r\nFrom: Henrik <henrik@example.org>\r\nTo: mail@example.com\r\nSubject: Hello\r\nMessage-ID: <s1@example.org>\r\n\r\nWant to chat?")},
+					2: {UID: 2, InternalDate: time.Now(), Raw: []byte("Delivered-To: trailpeak@mail.example.com\r\nFrom: TrailPeak <offers@trailpeak.example>\r\nTo: trailpeak@mail.example.com\r\nSubject: Clearance\r\nMessage-ID: <s2@example.org>\r\n\r\nBig sale!")},
+					3: {UID: 3, InternalDate: time.Now(), Raw: []byte("Delivered-To: shopping@example.com\r\nFrom: Field Notes <orders@fieldnotes.example>\r\nTo: shopping@example.com\r\nSubject: Order #2048\r\nMessage-ID: <s3@example.org>\r\n\r\nOn its way.")},
+					4: {UID: 4, InternalDate: time.Now(), Raw: []byte("Delivered-To: read@example.com\r\nFrom: Dense Discovery <news@dense.example>\r\nTo: read@example.com\r\nSubject: Issue 290\r\nMessage-ID: <s4@example.org>\r\n\r\nLong essay.")},
 				},
 			},
 		},
 	}
 	mgr := NewManager(st, acctStore, addrStore, nil, &fakeBackend{accounts: map[string]*fakeAccountData{
-		"mail@aaronlewis.online": data,
+		"mail@example.com": data,
 	}}, nil)
 	if _, err := mgr.SyncAccountOnce(ctx, acct); err != nil {
 		t.Fatal(err)
 	}
 
-	// 1. Unseen senders to mail@ and trailpeak@mail.aaronlewis.online land in screening;
+	// 1. Unseen senders to mail@ and trailpeak@mail.example.com land in screening;
 	// shopping@ and read@ bypass screening straight to receipts and reading.
 	screened, _ := st.ListScreeningMessages(ctx, "owner-1", "all")
 	if len(screened) != 2 {
@@ -549,7 +549,7 @@ func TestSyncerM3ScreeningLaterTimersAndSparseMute(t *testing.T) {
 	}
 
 	// 2. Accept Henrik at mail@ -> moves to inbox; future mail from Henrik at mail@ goes straight to inbox,
-	// while Henrik emailing airbnb@mail.aaronlewis.online is STILL screened (address-scoped!).
+	// while Henrik emailing travel@mail.example.com is STILL screened (address-scoped!).
 	var henrikID, trailID string
 	for _, m := range screened {
 		if m.SenderEmail == "henrik@example.org" {
@@ -570,15 +570,15 @@ func TestSyncerM3ScreeningLaterTimersAndSparseMute(t *testing.T) {
 	if _, err := mgr.UndoReviewNewSender(ctx, "owner-1", henrikID); err != nil {
 		t.Fatal(err)
 	}
-	if _, found, _ := st.GetSenderDecision(ctx, "owner-1", "mail@aaronlewis.online", "henrik@example.org"); found {
+	if _, found, _ := st.GetSenderDecision(ctx, "owner-1", "mail@example.com", "henrik@example.org"); found {
 		t.Fatal("expected sender decision to be deleted on undo")
 	}
 	// Accept Henrik again for follow-up routing check.
 	if _, err := mgr.ReviewNewSender(ctx, "owner-1", henrikID, "inbox"); err != nil {
 		t.Fatal(err)
 	}
-	data.boxes["INBOX"].msgs[5] = RemoteMessage{UID: 5, InternalDate: time.Now(), Raw: []byte("Delivered-To: mail@aaronlewis.online\r\nFrom: Henrik <henrik@example.org>\r\nTo: mail@aaronlewis.online\r\nSubject: Follow-up\r\nMessage-ID: <s5@example.org>\r\n\r\nSecond note.")}
-	data.boxes["INBOX"].msgs[6] = RemoteMessage{UID: 6, InternalDate: time.Now(), Raw: []byte("Delivered-To: airbnb@mail.aaronlewis.online\r\nFrom: Henrik <henrik@example.org>\r\nTo: airbnb@mail.aaronlewis.online\r\nSubject: Other addr\r\nMessage-ID: <s6@example.org>\r\n\r\nOther address.")}
+	data.boxes["INBOX"].msgs[5] = RemoteMessage{UID: 5, InternalDate: time.Now(), Raw: []byte("Delivered-To: mail@example.com\r\nFrom: Henrik <henrik@example.org>\r\nTo: mail@example.com\r\nSubject: Follow-up\r\nMessage-ID: <s5@example.org>\r\n\r\nSecond note.")}
+	data.boxes["INBOX"].msgs[6] = RemoteMessage{UID: 6, InternalDate: time.Now(), Raw: []byte("Delivered-To: travel@mail.example.com\r\nFrom: Henrik <henrik@example.org>\r\nTo: travel@mail.example.com\r\nSubject: Other addr\r\nMessage-ID: <s6@example.org>\r\n\r\nOther address.")}
 	if _, err := mgr.SyncAccountOnce(ctx, acct); err != nil {
 		t.Fatal(err)
 	}
@@ -587,9 +587,9 @@ func TestSyncerM3ScreeningLaterTimersAndSparseMute(t *testing.T) {
 		t.Fatalf("expected Henrik follow-up straight to inbox (2 msgs), got %d", len(inbox))
 	}
 
-	// 3. Mute trailpeak@mail.aaronlewis.online -> creates sparse override with suppress_inbox=true,
+	// 3. Mute trailpeak@mail.example.com -> creates sparse override with suppress_inbox=true,
 	// moves its mail to archive locally WITHOUT deleting upstream IMAP INBOX!
-	rule, _, err := mgr.MuteDeliveredAddress(ctx, "owner-1", acct.ID, "trailpeak@mail.aaronlewis.online")
+	rule, _, err := mgr.MuteDeliveredAddress(ctx, "owner-1", acct.ID, "trailpeak@mail.example.com")
 	if err != nil {
 		t.Fatal(err)
 	}

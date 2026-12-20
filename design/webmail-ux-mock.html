@@ -11,7 +11,8 @@
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.5 var(--font);-webkit-font-smoothing:antialiased}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}button,input,textarea,select{outline-offset:3px}button:focus-visible,a:focus-visible{outline:2px solid var(--accent)}button{border:0;background:transparent}button:disabled{opacity:.45;cursor:default}h1,h2,h3,p{margin:0}svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}button svg{pointer-events:none}a{color:var(--accent)}[hidden]{display:none!important}::selection{background:#ecd9ca}input,select,textarea{accent-color:var(--accent)}
 .app{height:100dvh;display:grid;grid-template-columns:204px minmax(0,1fr)}
 .sidebar{background:var(--rail);padding:31px 18px 20px;display:flex;flex-direction:column;min-height:0;border-right:1px solid #e2e3db}
-.brand{display:flex;align-items:center;gap:9px;margin:0 10px 31px;font-size:21px;letter-spacing:-.8px;font-weight:650}.brand-mark{display:grid;place-items:center;width:40px;height:40px;flex:none}.brand-mark svg{width:40px;height:36px}
+.brand{display:flex;align-items:center;gap:9px;margin:0 10px 31px;font-size:21px;letter-spacing:-.8px;font-weight:650}.brand-mark{display:grid;place-items:center;width:40px;height:40px;flex:none}.letterbox-mark img{display:block;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){.letterbox-mark source + img{height:52px;margin-top:-16px}}
 .compose-main{display:flex;gap:9px;align-items:center;justify-content:center;padding:10px;border:1px solid #cccfc2;border-radius:5px;background:var(--paper);box-shadow:0 1px 1px #24282008;margin:0 2px 27px;font-weight:550}.compose-main:hover{border-color:var(--ink)}
 .nav{display:grid;gap:3px}.nav-button{width:100%;display:flex;align-items:center;gap:11px;text-align:left;padding:9px 12px;border-radius:4px;color:var(--quiet);font-size:14px;min-height:38px}.nav-button:hover{background:#e5e7dd}.nav-button[aria-current=page]{background:#dedfd4;color:var(--ink);font-weight:600}.nav-button svg{width:17px;height:17px;opacity:.8}.nav-button .count{margin-left:auto;font-size:11px;font-variant-numeric:tabular-nums;color:var(--quiet);font-weight:500}
 .area-section{margin-top:33px}.section-heading{font-size:11px;font-weight:550;color:var(--muted);margin:0 12px 9px;letter-spacing:.03em}.area-button{gap:13px}.area-button[aria-pressed=true]{color:var(--ink);font-weight:600}.area-button[aria-pressed=true] .area-mark{background:var(--ink);border-color:var(--ink)}.area-mark{width:9px;height:9px;border:1px solid #92978c;border-radius:50%;margin:0 4px;flex:none}.area-button[aria-pressed=true] .area-mark::after{content:"";display:block;margin:2px;width:3px;height:3px;border-radius:50%;background:white}
@@ -26,7 +27,7 @@ dialog{padding:0;border:1px solid #d3d8ca;border-radius:7px;color:var(--ink);bac
 .toasts{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);display:grid;gap:8px;z-index:20;max-width:calc(100% - 30px)}.toast{display:flex;align-items:center;justify-content:space-between;gap:25px;background:var(--ink);color:#fff;padding:13px 17px;border-radius:5px;box-shadow:0 5px 20px #20251820;font-size:12px;min-width:270px}.toast button{color:#fff;font-size:12px;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}.toast small{font-size:11px;color:#c7cdbe}
 .shortcut-list{display:grid;grid-template-columns:1fr auto;gap:13px;font-size:12px}.shortcut-list kbd{font:11px var(--font);padding:3px 7px;border:1px solid var(--line);border-radius:3px;background:var(--wash);text-align:center}.notice{font-size:11px;color:var(--muted);padding:18px 0 0;border-top:1px solid var(--line);margin-top:22px;line-height:1.7}
 .mobile-only{display:none}.sidebar-scrim{display:none}
-.mobile-brand-toggle{width:44px;height:44px;flex:none;padding:2px;align-items:center;justify-content:center}.mobile-brand-toggle .letterbox-mark{width:40px;height:36px}
+.mobile-brand-toggle{width:44px;height:44px;flex:none;padding:2px;align-items:center;justify-content:center}
 @media(min-width:1500px){.workspace{grid-template-columns:390px minmax(0,1fr)}.reader-scroll{padding-top:48px}.letter{max-width:660px}.sidebar{padding-left:22px;padding-right:22px}.app{grid-template-columns:224px minmax(0,1fr)}}
 @media(max-width:1120px){.app{grid-template-columns:176px minmax(0,1fr)}.sidebar{padding-left:12px;padding-right:12px}.workspace{grid-template-columns:300px minmax(0,1fr)}.reader-scroll{padding:28px 25px}.reader-tools{padding:9px 16px}.page-header{padding:0 24px}.reader-position{display:none}.search-box input{width:110px}.row-address{font-size:9px}.mail-row{padding-left:18px;padding-right:18px}}
 @media(max-width:870px){.workspace{grid-template-columns:270px minmax(0,1fr)}.scope-label{display:none}.search-box input{width:90px}.reader-scroll{padding:24px 20px}.letter-subject{font-size:21px}.text-button{padding:6px;font-size:10px}.message-date{display:none}.reply-context{font-size:10px}.header-actions{gap:2px}}
@@ -40,78 +41,11 @@ dialog{padding:0;border:1px solid #d3d8ca;border-radius:7px;color:var(--ink);bac
   <button class="sidebar-scrim" id="sidebarScrim" aria-label="Close navigation"></button>
   <aside class="sidebar" id="sidebar" aria-label="Mail navigation">
     <div class="brand"><span class="brand-mark" aria-hidden="true">
-<svg xmlns="http://www.w3.org/2000/svg" class="letterbox-mark" width="40" height="36" viewBox="0 0 36 32" role="img" aria-labelledby="letterbox-mark-title">
-  <title id="letterbox-mark-title">Red pixel mailbox, dropping into place and opening its door</title>
-  <style>
-    .letterbox-mark {
-      display: block;
-      overflow: visible;
-      fill: none;
-      stroke: none;
-      shape-rendering: crispEdges;
-    }
-    .letterbox-mark .mailbox-body {
-      transform-box: view-box;
-      transform-origin: 22px 23px;
-      animation: letterbox-drop 1400ms both;
-    }
-    .letterbox-mark .mailbox-door {
-      /* Bottom hinge. A 2D projection keeps the SVG portable, without a 3D scene. */
-      transform-box: view-box;
-      transform-origin: 7px 22px;
-      transform: matrix(1, 0, .255, -.35, 0, 0);
-      animation: letterbox-door-open 1400ms both;
-    }
-    @keyframes letterbox-drop {
-      0%, 10% { transform: translateY(-16px); animation-timing-function: cubic-bezier(.5, 0, .85, .45); }
-      34% { transform: translateY(1px); animation-timing-function: cubic-bezier(.15, .65, .35, 1); }
-      46% { transform: translateY(-3px); animation-timing-function: cubic-bezier(.5, 0, .85, .45); }
-      57% { transform: translateY(0px); animation-timing-function: ease-out; }
-      64% { transform: translateY(-1px); animation-timing-function: ease-in; }
-      72%, 100% { transform: translateY(0px); }
-    }
-    @keyframes letterbox-door-open {
-      0%, 34% { transform: matrix(1, 0, 0, 1, 0, 0); animation-timing-function: ease-in; }
-      /* The longer door keeps the same horizontal reach throughout its swing. */
-      46% { transform: matrix(1, 0, .102, .55, 0, 0); animation-timing-function: ease-out; }
-      60% { transform: matrix(1, 0, .357, -.52, 0, 0); animation-timing-function: ease-in-out; }
-      73% { transform: matrix(1, 0, .1955, -.2, 0, 0); animation-timing-function: ease-in-out; }
-      84% { transform: matrix(1, 0, .289, -.4, 0, 0); animation-timing-function: ease-in-out; }
-      94%, 100% { transform: matrix(1, 0, .255, -.35, 0, 0); }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .letterbox-mark .mailbox-body,
-      .letterbox-mark .mailbox-door { animation: none; }
-    }
-  </style>
-  <!-- Tight, landscape silhouette: the box only. No post, mounting bracket or ground shadow. -->
-  <g class="mailbox-body">
-    <!-- Three extra pixel rows in the walls; roof profile and width stay unchanged. -->
-    <path fill="#ac392b" d="M12 2h17v2h3v4h2v15H7V8h2V4h3z"/>
-    <path fill="#df6248" d="M12 2h17v2h3v3H20V4h-8z"/>
-    <path fill="#c94b35" d="M20 7h12v1h2v13H22V8h-2z"/>
-    <path fill="#973126" d="M7 21h27v2H7z"/>
-    <!-- Raised postal flag, kept simple enough to read at 40px. -->
-    <path fill="#933026" d="M27 6h2v13h-2z"/>
-    <path fill="#ee7658" d="M27 4h6v4h-6z"/>
-    <path fill="#e9a28a" d="M27 4h6v1h-6z"/>
-    <!-- The mouth and a letter are revealed only as the door drops. -->
-    <path fill="#752c25" d="M8 21V8h2V5h3V3h4v2h3v3h1v13z"/>
-    <path fill="#512923" d="M10 20V9h2V6h5v3h2v11z"/>
-    <path fill="#f5e6cd" d="M10 17h9v3h-9z"/>
-    <path fill="#d2b999" d="M10 17h2v1h2v1h2v-1h3v-1h-9z"/>
-    <!-- The taller door pivots from the new floor, retaining the original bounce. -->
-    <g class="mailbox-door">
-      <path fill="#b43c2d" d="M7 22V8h2V4h3V2h5v2h3v4h2v14z"/>
-      <path fill="#d9563d" d="M9 20V8h2V5h3V4h2v2h2v3h2v11z"/>
-      <path fill="#ed8a68" d="M11 5h6v1h-6zM9 8h1v10H9z"/>
-      <path fill="#7e2e25" d="M12 8h5v2h-5z"/>
-      <path fill="#a53a2a" d="M7 20h15v2H7z"/>
-    </g>
-    <path fill="#f08a68" d="M8 21h13v1H8z"/>
-  </g>
-</svg>
-</span>letterbox</div>
+      <picture class="letterbox-mark">
+        <source media="(prefers-reduced-motion: no-preference)" srcset="letterbox-mark.svg#entrance">
+        <img src="letterbox-mark.svg?pose=full#still" width="40" height="36" alt="">
+      </picture>
+    </span>letterbox</div>
     <button class="compose-main" id="composeButton"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5M4 20l4-1L20 7a2.2 2.2 0 0 0-3-3L5 16l-1 4Z"/></svg>Write a message</button>
     <nav class="nav" id="nav" aria-label="Mail views"></nav>
     <section class="area-section" aria-label="Filter by area">
@@ -140,11 +74,11 @@ dialog{padding:0;border:1px solid #d3d8ca;border-radius:7px;color:var(--ink);bac
   </main>
 </div>
 <dialog id="addressDialog" class="drawer" aria-labelledby="addressTitle"><div class="drawer-inner"><header class="dialog-head"><div><h2 id="addressTitle">Your addresses</h2><p>Different addresses. One place to read them.<br>Choose which part of your life each belongs to.</p></div><button class="square-button" data-close="addressDialog" aria-label="Close addresses">×</button></header><div class="dialog-body" id="addressBody"></div><footer class="dialog-footer"><small>Preview only · resets on reload.</small><button class="primary" id="addAddressButton">Add an address</button></footer></div></dialog>
-<dialog id="editAddressDialog" aria-labelledby="editAddressTitle"><form id="addressForm"><header class="dialog-head"><div><h2 id="editAddressTitle">Address details</h2><p id="editAddressCaption"></p></div><button type="button" class="square-button" data-close="editAddressDialog" aria-label="Close address details">×</button></header><div class="dialog-body"><label class="field"><span class="field-label">Name</span><input name="name" required placeholder="e.g. Airbnb"></label><label class="field"><span class="field-label">Email address</span><input name="email" type="email" required placeholder="e.g. airbnb@mail.aaronlewis.online"><small id="addressDomainHint"></small></label><div class="field-row"><label class="field"><span class="field-label">Part of</span><select name="area"><option value="personal">Personal</option><option value="work">Work</option></select></label><label class="field"><span class="field-label">New mail goes to</span><select name="destination"><option value="inbox">Inbox</option><option value="reading">Reading</option><option value="receipts">Receipts</option></select></label></div><label style="display:flex;gap:9px;font-size:12px;align-items:center;margin-bottom:10px"><input name="canSend" type="checkbox">Allow replying from this address</label><label style="display:flex;gap:9px;font-size:12px;align-items:center"><input name="paused" type="checkbox">Keep new mail out of my inbox</label><p class="helper-box">This affects how mail appears here. Replying from an alias on Migadu requires a matching Identity, Wildcard Sending, or subdomain addressing on the primary mailbox.</p></div><footer class="dialog-footer"><button type="button" class="text-button" id="copyAddressButton">Copy address</button><button class="primary" type="submit">Save address</button></footer></form></dialog>
+<dialog id="editAddressDialog" aria-labelledby="editAddressTitle"><form id="addressForm"><header class="dialog-head"><div><h2 id="editAddressTitle">Address details</h2><p id="editAddressCaption"></p></div><button type="button" class="square-button" data-close="editAddressDialog" aria-label="Close address details">×</button></header><div class="dialog-body"><label class="field"><span class="field-label">Name</span><input name="name" required placeholder="e.g. Travel"></label><label class="field"><span class="field-label">Email address</span><input name="email" type="email" required placeholder="e.g. travel@mail.example.com"><small id="addressDomainHint"></small></label><div class="field-row"><label class="field"><span class="field-label">Part of</span><select name="area"><option value="personal">Personal</option><option value="work">Work</option></select></label><label class="field"><span class="field-label">New mail goes to</span><select name="destination"><option value="inbox">Inbox</option><option value="reading">Reading</option><option value="receipts">Receipts</option></select></label></div><label style="display:flex;gap:9px;font-size:12px;align-items:center;margin-bottom:10px"><input name="canSend" type="checkbox">Allow replying from this address</label><label style="display:flex;gap:9px;font-size:12px;align-items:center"><input name="paused" type="checkbox">Keep new mail out of my inbox</label><p class="helper-box">This affects how mail appears here. Your mail provider must authorise sending from an alias before you can reply from it.</p></div><footer class="dialog-footer"><button type="button" class="text-button" id="copyAddressButton">Copy address</button><button class="primary" type="submit">Save address</button></footer></form></dialog>
 <dialog id="requestDialog" aria-labelledby="requestTitle"><header class="dialog-head"><div><h2 id="requestTitle">New senders</h2><p>A quick introduction before they're in your inbox.</p></div><button class="square-button" data-close="requestDialog" aria-label="Close new senders">×</button></header><div class="dialog-body" id="requestBody"></div></dialog>
 <dialog id="laterDialog" aria-labelledby="laterTitle"><header class="dialog-head"><div><h2 id="laterTitle">Come back to this</h2><p>Move it to Later for now. Nothing is deleted.</p></div><button class="square-button" data-close="laterDialog" aria-label="Close reminder">×</button></header><div class="dialog-body" style="display:grid;gap:8px"><button class="secondary" data-later="Tomorrow morning">Tomorrow morning</button><button class="secondary" data-later="Monday morning">Monday morning</button><button class="secondary" data-later="When I have time">Keep in Later, without a reminder</button><p class="notice">Reminders are simulated in this concept.</p></div></dialog>
 <dialog id="composeDialog" class="compose-dialog" aria-labelledby="composeTitle"><form id="composeForm"><header class="dialog-head"><div><h2 id="composeTitle">New message</h2></div><button type="button" class="square-button" data-close="composeDialog" aria-label="Close draft (keeps your text)">×</button></header><div class="compose-fields"><div class="compose-field"><label for="composeFrom">From</label><select id="composeFrom"></select></div><div class="compose-field"><label for="composeTo">To</label><input id="composeTo" type="email" required placeholder="name@example.com"></div><div class="compose-field"><label for="composeSubject">Subject</label><input id="composeSubject" required></div></div><textarea id="composeText" class="compose-body" placeholder="Write your message…" required aria-label="Message body"></textarea><footer class="dialog-footer"><small>Preview only · no mail leaves this page</small><button class="primary" type="submit">Send message</button></footer></form></dialog>
-<dialog id="helpDialog" aria-labelledby="helpTitle"><header class="dialog-head"><div><h2 id="helpTitle">A little less mail to manage</h2><p>Your inbox is for conversation. Reading and receipts have their own place.</p></div><button class="square-button" data-close="helpDialog" aria-label="Close help">×</button></header><div class="dialog-body"><div class="shortcut-list"><span>Next / previous message</span><span><kbd>j</kbd> <kbd>k</kbd></span><span>Archive</span><kbd>e</kbd><span>Reply</span><kbd>r</kbd><span>Write a message</span><kbd>c</kbd><span>Find a message</span><kbd>/</kbd></div><p class="notice">Personal and Work group your Migadu mailboxes, aliases, and *@mail.aaronlewis.online subdomain addresses in one place.<br><br>This is an interactive sketch with fictional mail. It makes no network requests, persists nothing after reload, and simulates sending and reminders.</p></div></dialog>
+<dialog id="helpDialog" aria-labelledby="helpTitle"><header class="dialog-head"><div><h2 id="helpTitle">A little less mail to manage</h2><p>Your inbox is for conversation. Reading and receipts have their own place.</p></div><button class="square-button" data-close="helpDialog" aria-label="Close help">×</button></header><div class="dialog-body"><div class="shortcut-list"><span>Next / previous message</span><span><kbd>j</kbd> <kbd>k</kbd></span><span>Archive</span><kbd>e</kbd><span>Reply</span><kbd>r</kbd><span>Write a message</span><kbd>c</kbd><span>Find a message</span><kbd>/</kbd></div><p class="notice">Personal and Work group your mailboxes, aliases, and *@mail.example.com subdomain addresses in one place.<br><br>This is an interactive sketch with fictional mail. It makes no network requests, persists nothing after reload, and simulates sending and reminders.</p></div></dialog>
 <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
 <script>
 'use strict';
@@ -168,30 +102,30 @@ const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths[name] 
 const areas = {all:'Everything',personal:'Personal',work:'Work'};
 const views = {inbox:'Inbox',later:'Later',reading:'Reading',receipts:'Receipts',sent:'Sent',archive:'Archive'};
 const addresses = [
- {id:'mail',name:'Personal',email:'mail@aaronlewis.online',area:'personal',destination:'inbox',mailbox:'mail@aaronlewis.online',kind:'mailbox',canSend:true},
- {id:'admin',name:'Admin',email:'admin@aaronlewis.online',area:'personal',destination:'inbox',mailbox:'mail@aaronlewis.online',kind:'alias',canSend:true},
- {id:'shopping',name:'Shopping',email:'shopping@aaronlewis.online',area:'personal',destination:'receipts',mailbox:'mail@aaronlewis.online',kind:'alias',canSend:false},
- {id:'read',name:'Reading',email:'read@aaronlewis.online',area:'personal',destination:'reading',mailbox:'mail@aaronlewis.online',kind:'alias',canSend:false},
- {id:'oneoff',name:'One-off services',email:'*@mail.aaronlewis.online',pattern:'@mail.aaronlewis.online',area:'personal',destination:'inbox',mailbox:'mail@aaronlewis.online',kind:'wildcard',canSend:true},
- {id:'work',name:'Work',email:'work@aaronlewis.online',area:'work',destination:'inbox',mailbox:'work@aaronlewis.online',kind:'mailbox',canSend:true},
- {id:'dev',name:'Dev & infra',email:'dev@aaronlewis.online',area:'work',destination:'inbox',mailbox:'work@aaronlewis.online',kind:'alias',canSend:true}
+ {id:'mail',name:'Personal',email:'mail@example.com',area:'personal',destination:'inbox',mailbox:'mail@example.com',kind:'mailbox',canSend:true},
+ {id:'admin',name:'Admin',email:'admin@example.com',area:'personal',destination:'inbox',mailbox:'mail@example.com',kind:'alias',canSend:true},
+ {id:'shopping',name:'Shopping',email:'shopping@example.com',area:'personal',destination:'receipts',mailbox:'mail@example.com',kind:'alias',canSend:false},
+ {id:'read',name:'Reading',email:'read@example.com',area:'personal',destination:'reading',mailbox:'mail@example.com',kind:'alias',canSend:false},
+ {id:'oneoff',name:'One-off services',email:'*@mail.example.com',pattern:'@mail.example.com',area:'personal',destination:'inbox',mailbox:'mail@example.com',kind:'wildcard',canSend:true},
+ {id:'work',name:'Work',email:'work@example.com',area:'work',destination:'inbox',mailbox:'work@example.com',kind:'mailbox',canSend:true},
+ {id:'dev',name:'Dev & infra',email:'dev@example.com',area:'work',destination:'inbox',mailbox:'work@example.com',kind:'alias',canSend:true}
 ];
 const messages = [
- {id:'m1',deliveredTo:'work@aaronlewis.online',view:'inbox',sender:'Maren Lindqvist',email:'maren@example.org',time:'10:14',date:'Today, 10:14 am',subject:'The proofs are ready',preview:'The paper looks even better in person.',unread:true,body:['Hi Aaron,','The proofs came back this morning. The paper looks even better in person — I think we made the right choice going uncoated.','I’ve attached a few photos. Could you take a look at the spacing on page 34? It’s the only thing I’d like to adjust before we go to press on Thursday.','No rush today. Tomorrow afternoon is fine.','Maren'],attachment:{name:'Issue 09 · proof notes.pdf',size:'2.4 MB'}},
- {id:'m2',deliveredTo:'mail@aaronlewis.online',view:'inbox',sender:'Nina Park',email:'nina@example.org',time:'09:32',date:'Today, 9:32 am',subject:'Sunday at ours?',preview:'Thinking a late lunch, if you’re around.',unread:true,body:['Hey!','Thinking a late lunch on Sunday, if you’re around. Sam’s bringing the bread and I’ll do something with the tomatoes.','Come over any time after one. No need to bring anything.','Nina']},
- {id:'m3',deliveredTo:'dev@aaronlewis.online',view:'inbox',sender:'Tomás Vega',email:'tomas@example.org',time:'08:45',date:'Today, 8:45 am',subject:'IMAP IDLE reconnect test against Migadu',preview:'Your patch kept both mailbox sessions alive overnight.',unread:true,body:['Hi Aaron,','I ran your sync prototype against two Migadu mailboxes overnight. Both IDLE loops stayed connected and handled the 28-minute restart cleanly.','Subdomain addresses landed with the right Delivered-To header too — replying picked the exact sub-address automatically.','Tomás']},
- {id:'m4',deliveredTo:'airbnb@mail.aaronlewis.online',view:'inbox',sender:'Katoomba Cabin (Host)',email:'host@example.org',time:'Yesterday',date:'Yesterday, 4:08 pm',subject:'Check-in details for Friday',preview:'The lockbox code is 4819 — park right by the gum tree.',body:['Hi Aaron,','Looking forward to hosting you this weekend. Check-in is any time after 3 pm and the lockbox code is 4819.','Let us know if you need firewood topped up before you arrive.','Best,','Claire']},
- {id:'m5',deliveredTo:'admin@aaronlewis.online',view:'inbox',sender:'Council Rates',email:'notices@example.org',time:'Yesterday',date:'Yesterday, 11:22 am',subject:'Q2 notice is ready to view',preview:'Quarterly rates notice for your records.',body:['Hello Aaron,','Your quarterly notice is now available. Direct debit is already active, so nothing is due today.','Please keep this message for your records.']},
- {id:'m6',deliveredTo:'read@aaronlewis.online',view:'reading',sender:'Dense Discovery',email:'reading@example.org',time:'Today',date:'Today',subject:'Making room for doing less',preview:'On the usefulness of leaving a little space.',reading:true,body:['Most of the objects we love leave something up to us. A notebook doesn’t ask for a category before you can write. A good table doesn’t tell you what to put on it.','Software rarely offers the same courtesy. We’re asked to name, sort, tag and configure before we’ve even worked out what we want to do.','This week, I’ve been thinking about small tools that leave room. Not tools with fewer capabilities, necessarily. Just tools that know when not to ask a question.','A quiet interface is less about the colours you choose than the decisions you decide not to demand.']},
- {id:'m7',deliveredTo:'read@aaronlewis.online',view:'reading',sender:'The Prepared',email:'prepared@example.org',time:'Monday',date:'Monday',subject:'Notes from a small workshop',preview:'Repair, reuse, and a very old drill press.',reading:true,body:['The workshop sits behind an ordinary terrace house, down a path just wide enough for a bicycle.','Inside, a 70-year-old drill press is still used every morning. Nothing is new, exactly. Everything has a place.','The owner told me he spends the first ten minutes of every day putting yesterday’s tools away. “That’s how I know what I was thinking about,” he said.']},
- {id:'m8',deliveredTo:'shopping@aaronlewis.online',view:'receipts',sender:'Field Notes',email:'orders@example.org',time:'Today',date:'Today, 7:14 am',subject:'Your notebooks are on their way',preview:'Order #FN-2048 · $24.00',body:['Thanks for your order, Aaron.','Your notebooks are packed and on their way. We’ll send the tracking details separately.'],receipt:{label:'Order',reference:'FN-2048',amount:'$24.00',detail:'2 × Original Kraft notebooks'}},
- {id:'m9',deliveredTo:'dev@aaronlewis.online',view:'receipts',sender:'Hetzner Cloud',email:'billing@example.org',time:'Monday',date:'Monday, 9:00 am',subject:'Invoice 2026-04 — cx22-hel1',preview:'€4.51 · Paid automatically',body:['Your monthly cloud invoice is attached for your records.','Payment has been collected automatically. No action is needed.'],receipt:{label:'Invoice',reference:'08900412',amount:'€4.51',detail:'cx22-hel1 · Paid'}},
- {id:'m10',deliveredTo:'parking@mail.aaronlewis.online',view:'receipts',sender:'EasyPark',email:'receipts@example.org',time:'Monday',date:'Monday, 10:02 am',subject:'Parking receipt — Surry Hills',preview:'$9.60 · 1h 45m',body:['Here is your receipt for today’s parking session.','Thank you for using EasyPark.'],receipt:{label:'Session',reference:'EP-44019',amount:'$9.60',detail:'Surry Hills · 1h 45m'}},
- {id:'m11',deliveredTo:'work@aaronlewis.online',view:'later',sender:'Jo at North',email:'jo@example.org',time:'Friday',date:'Friday, 3:20 pm',subject:'Next month’s workshop',preview:'A few ideas for the afternoon session.',reminder:'Tomorrow morning',body:['Hi Aaron,','I’ve been putting together a few ideas for next month’s workshop. Shall we spend the afternoon on prototyping rather than another presentation?','Would love your thoughts when you get a chance.','Jo']}
+ {id:'m1',deliveredTo:'work@example.com',view:'inbox',sender:'Maren Lindqvist',email:'maren@example.org',time:'10:14',date:'Today, 10:14 am',subject:'The proofs are ready',preview:'The paper looks even better in person.',unread:true,body:['Hi Alex,','The proofs came back this morning. The paper looks even better in person — I think we made the right choice going uncoated.','I’ve attached a few photos. Could you take a look at the spacing on page 34? It’s the only thing I’d like to adjust before we go to press on Thursday.','No rush today. Tomorrow afternoon is fine.','Maren'],attachment:{name:'Issue 09 · proof notes.pdf',size:'2.4 MB'}},
+ {id:'m2',deliveredTo:'mail@example.com',view:'inbox',sender:'Nina Park',email:'nina@example.org',time:'09:32',date:'Today, 9:32 am',subject:'Sunday at ours?',preview:'Thinking a late lunch, if you’re around.',unread:true,body:['Hey!','Thinking a late lunch on Sunday, if you’re around. Sam’s bringing the bread and I’ll do something with the tomatoes.','Come over any time after one. No need to bring anything.','Nina']},
+ {id:'m3',deliveredTo:'dev@example.com',view:'inbox',sender:'Tomás Vega',email:'tomas@example.org',time:'08:45',date:'Today, 8:45 am',subject:'IMAP IDLE reconnect test',preview:'Your patch kept both mailbox sessions alive overnight.',unread:true,body:['Hi Alex,','I ran your sync prototype against two test mailboxes overnight. Both IDLE loops stayed connected and handled the 28-minute restart cleanly.','Subdomain addresses landed with the right Delivered-To header too — replying picked the exact sub-address automatically.','Tomás']},
+ {id:'m4',deliveredTo:'travel@mail.example.com',view:'inbox',sender:'Lakeside Cabin (Host)',email:'host@example.org',time:'Yesterday',date:'Yesterday, 4:08 pm',subject:'Check-in details for Friday',preview:'Check-in starts at 3 pm — parking is next to the cabin.',body:['Hi Alex,','Looking forward to hosting you this weekend. Check-in is any time after 3 pm. You can park next to the cabin.','Let us know if you need firewood topped up before you arrive.','Best,','Claire']},
+ {id:'m5',deliveredTo:'admin@example.com',view:'inbox',sender:'Council Rates',email:'notices@example.org',time:'Yesterday',date:'Yesterday, 11:22 am',subject:'Q2 notice is ready to view',preview:'Quarterly rates notice for your records.',body:['Hello Alex,','Your quarterly notice is now available. Direct debit is already active, so nothing is due today.','Please keep this message for your records.']},
+ {id:'m6',deliveredTo:'read@example.com',view:'reading',sender:'Dense Discovery',email:'reading@example.org',time:'Today',date:'Today',subject:'Making room for doing less',preview:'On the usefulness of leaving a little space.',reading:true,body:['Most of the objects we love leave something up to us. A notebook doesn’t ask for a category before you can write. A good table doesn’t tell you what to put on it.','Software rarely offers the same courtesy. We’re asked to name, sort, tag and configure before we’ve even worked out what we want to do.','This week, I’ve been thinking about small tools that leave room. Not tools with fewer capabilities, necessarily. Just tools that know when not to ask a question.','A quiet interface is less about the colours you choose than the decisions you decide not to demand.']},
+ {id:'m7',deliveredTo:'read@example.com',view:'reading',sender:'The Prepared',email:'prepared@example.org',time:'Monday',date:'Monday',subject:'Notes from a small workshop',preview:'Repair, reuse, and a very old drill press.',reading:true,body:['The workshop sits behind an ordinary terrace house, down a path just wide enough for a bicycle.','Inside, a 70-year-old drill press is still used every morning. Nothing is new, exactly. Everything has a place.','The owner told me he spends the first ten minutes of every day putting yesterday’s tools away. “That’s how I know what I was thinking about,” he said.']},
+ {id:'m8',deliveredTo:'shopping@example.com',view:'receipts',sender:'Field Notes',email:'orders@example.org',time:'Today',date:'Today, 7:14 am',subject:'Your notebooks are on their way',preview:'Order #FN-2048 · $24.00',body:['Thanks for your order, Alex.','Your notebooks are packed and on their way. We’ll send the tracking details separately.'],receipt:{label:'Order',reference:'FN-2048',amount:'$24.00',detail:'2 × Original Kraft notebooks'}},
+ {id:'m9',deliveredTo:'dev@example.com',view:'receipts',sender:'Hetzner Cloud',email:'billing@example.org',time:'Monday',date:'Monday, 9:00 am',subject:'Invoice 2026-04 — demo-server',preview:'€4.51 · Paid automatically',body:['Your monthly cloud invoice is attached for your records.','Payment has been collected automatically. No action is needed.'],receipt:{label:'Invoice',reference:'INV-1234',amount:'€4.51',detail:'demo-server · Paid'}},
+ {id:'m10',deliveredTo:'parking@mail.example.com',view:'receipts',sender:'EasyPark',email:'receipts@example.org',time:'Monday',date:'Monday, 10:02 am',subject:'Parking receipt — City Centre',preview:'$9.60 · 1h 45m',body:['Here is your receipt for today’s parking session.','Thank you for using EasyPark.'],receipt:{label:'Session',reference:'EP-44019',amount:'$9.60',detail:'City Centre · 1h 45m'}},
+ {id:'m11',deliveredTo:'work@example.com',view:'later',sender:'Jo at North',email:'jo@example.org',time:'Friday',date:'Friday, 3:20 pm',subject:'Next month’s workshop',preview:'A few ideas for the afternoon session.',reminder:'Tomorrow morning',body:['Hi Alex,','I’ve been putting together a few ideas for next month’s workshop. Shall we spend the afternoon on prototyping rather than another presentation?','Would love your thoughts when you get a chance.','Jo']}
 ];
 const requests = [
- {id:'q1',deliveredTo:'work@aaronlewis.online',sender:'Henrik Dalgaard',email:'henrik@example.org',subject:'A small collaboration',excerpt:'I saw the work you did for North. We’re looking for help with a small desktop audio project. Would you be open to a chat?'},
- {id:'q2',deliveredTo:'trailpeak@mail.aaronlewis.online',sender:'TrailPeak Outdoor',email:'offers@example.org',subject:'Weekend warehouse clearance',excerpt:'First email to your one-off address trailpeak@mail.aaronlewis.online. Keep it out of your inbox or leave it in Archive.'}
+ {id:'q1',deliveredTo:'work@example.com',sender:'Henrik Dalgaard',email:'henrik@example.org',subject:'A small collaboration',excerpt:'I saw the work you did for North. We’re looking for help with a small desktop audio project. Would you be open to a chat?'},
+ {id:'q2',deliveredTo:'trailpeak@mail.example.com',sender:'TrailPeak Outdoor',email:'offers@example.org',subject:'Weekend warehouse clearance',excerpt:'First email to your one-off address trailpeak@mail.example.com. Keep it out of your inbox or leave it in Archive.'}
 ];
 let state = {view:'inbox',area:'all',selected:'m1',query:'',mobileReading:false,replyOpen:false};
 let editingAddress = null;
@@ -233,6 +167,12 @@ function sendIdentityOptions(selectedEmail){
  return base.map(x => `<option value="${esc(x.email)}" ${selectedEmail?.toLowerCase()===x.email.toLowerCase()?'selected':''}>${esc(x.label)}</option>`).join('');
 }
 function renderChrome(){
+ const pose=messages.some(m=>m.view==='inbox'&&inArea(m))?'?pose=full#still':'?pose=empty#empty';
+ for(const img of document.querySelectorAll('.letterbox-mark img')){
+  if(img.getAttribute('src')===`letterbox-mark.svg${pose}`)continue;
+  img.src=`letterbox-mark.svg${pose}`;
+  img.parentElement.querySelector('source')?.remove();
+ }
  $('#nav').innerHTML=Object.entries(views).map(([key,title])=>{const n=messages.filter(m=>m.view===key&&inArea(m)&&(key!=='inbox'||m.unread)).length;return `<button class="nav-button" data-view="${key}" ${state.view===key&&!state.query?'aria-current="page"':''}>${icon(key)}<span>${title}</span>${n&&['inbox','later'].includes(key)?`<span class="count">${n}</span>`:''}</button>`}).join('');
  $('#areas').innerHTML=Object.entries(areas).map(([key,title])=>`<button class="nav-button area-button" data-area="${key}" aria-pressed="${state.area===key}"><span class="area-mark" aria-hidden="true"></span>${title}</button>`).join('');
  $('#pageTitle').textContent=state.query?'Search':views[state.view];
@@ -307,7 +247,7 @@ function openAddressForEmail(email){
  const slug = email.split('@')[0];
  const title = slug.charAt(0).toUpperCase() + slug.slice(1);
  $('#editAddressTitle').textContent = title;
- $('#editAddressCaption').textContent = `Matched by *@mail.aaronlewis.online · delivered to ${resolved.mailbox}.`;
+ $('#editAddressCaption').textContent = `Matched by *@mail.example.com · delivered to ${resolved.mailbox}.`;
  form.elements.name.value = title;
  form.elements.email.value = email;
  form.elements.email.readOnly = true;
@@ -321,7 +261,7 @@ function openAddressForEmail(email){
 }
 function openAddress(id=null){
  editingAddress=id;editingDraftEmail=null;const a=addr(id);const form=$('#addressForm');form.reset();
- const kindNote = a ? (a.kind==='mailbox'?'Migadu mailbox':a.kind==='wildcard'?`Subdomain wildcard → ${a.mailbox}`:`Alias → ${a.mailbox}`) : 'Creates a one-off address under *@mail.aaronlewis.online or tracks an existing alias.';
+ const kindNote = a ? (a.kind==='mailbox'?'Mailbox':a.kind==='wildcard'?`Subdomain wildcard → ${a.mailbox}`:`Alias → ${a.mailbox}`) : 'Creates a one-off address under *@mail.example.com or tracks an existing alias.';
  $('#editAddressTitle').textContent=a?a.name:'One address, one purpose';
  $('#editAddressCaption').textContent=kindNote;
  form.elements.name.value=a?.name||'';
@@ -332,7 +272,7 @@ function openAddress(id=null){
  form.elements.destination.value=a?.destination||'inbox';
  form.elements.canSend.checked=a?!!a.canSend:true;
  form.elements.paused.checked=!!a?.paused;
- $('#addressDomainHint').textContent=a?(a.kind==='wildcard'?'Matches any address sent to @mail.aaronlewis.online.':'Your existing address stays the same.'):'Use anything@mail.aaronlewis.online (works immediately on Migadu) or an alias on aaronlewis.online.';
+ $('#addressDomainHint').textContent=a?(a.kind==='wildcard'?'Matches any address sent to @mail.example.com.':'Your existing address stays the same.'):'In this preview, use any address at mail.example.com or an alias at example.com.';
  $('#copyAddressButton').hidden=!a||a.kind==='wildcard';
  if(!$('#editAddressDialog').open)$('#editAddressDialog').showModal();
 }
@@ -340,14 +280,14 @@ $('#addressForm').addEventListener('submit',e=>{
  e.preventDefault();const f=e.currentTarget;const email=f.elements.email.value.trim();const exists=addresses.find(a=>a.email.toLowerCase()===email.toLowerCase()&&a.id!==editingAddress);
  f.elements.email.setCustomValidity('');if(exists){f.elements.email.setCustomValidity('This address is already here.');f.elements.email.reportValidity();return}
  const dom = email.split('@')[1]?.toLowerCase();
- if(!editingAddress&&!['mail.aaronlewis.online','aaronlewis.online'].includes(dom)){f.elements.email.setCustomValidity('Use @mail.aaronlewis.online or @aaronlewis.online in this preview.');f.elements.email.reportValidity();return}
+ if(!editingAddress&&!['mail.example.com','example.com'].includes(dom)){f.elements.email.setCustomValidity('Use @mail.example.com or @example.com in this preview.');f.elements.email.reportValidity();return}
  const data={name:f.elements.name.value.trim(),email,area:f.elements.area.value,destination:f.elements.destination.value,canSend:f.elements.canSend.checked,paused:f.elements.paused.checked};
  if(!data.name)return;
  if(editingAddress){
   Object.assign(addr(editingAddress),data);
  }else{
-  const isSub = dom === 'mail.aaronlewis.online';
-  const mailbox = data.area === 'work' && !isSub ? 'work@aaronlewis.online' : 'mail@aaronlewis.online';
+  const isSub = dom === 'mail.example.com';
+  const mailbox = data.area === 'work' && !isSub ? 'work@example.com' : 'mail@example.com';
   addresses.push({id:'a-'+Date.now(),...data,mailbox,kind:isSub?'override':'alias'});
  }
  editingDraftEmail=null;
@@ -367,7 +307,7 @@ function renderRequests(){
  });
 }
 function openCompose(){
- const area=state.area==='all'?'personal':state.area;const defaultFrom=addresses.find(a=>a.area===area&&a.canSend&&a.kind!=='wildcard')?.email||'mail@aaronlewis.online';
+ const area=state.area==='all'?'personal':state.area;const defaultFrom=addresses.find(a=>a.area===area&&a.canSend&&a.kind!=='wildcard')?.email||'mail@example.com';
  $('#composeFrom').innerHTML=sendIdentityOptions(composeDraft?.from||defaultFrom);
  $('#composeTo').value=composeDraft?.to||'';$('#composeSubject').value=composeDraft?.subject||'';$('#composeText').value=composeDraft?.text||'';
  closeSidebar();$('#composeDialog').showModal();$('#composeTo').focus();
@@ -396,15 +336,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='e'&&selectedMessage()){e.preventDefault();moveMessage(state.selected,'archive','Archived')}
  if(e.key==='r'&&selectedMessage()?.view!=='sent'){e.preventDefault();state.mobileReading=true;$('#workspace').classList.add('mobile-reading');openReply()}
 });
-// Reuse the same artwork without a second source, duplicate title IDs, or animation restarts on navigation.
-const mobileMark = $('.brand-mark .letterbox-mark').cloneNode(true);
-mobileMark.querySelector('title')?.remove();
-mobileMark.querySelector('style')?.remove();
-mobileMark.removeAttribute('aria-labelledby');
-mobileMark.removeAttribute('role');
-mobileMark.setAttribute('aria-hidden','true');
-mobileMark.setAttribute('focusable','false');
-$('#mobileMenu').append(mobileMark);
+$('#mobileMenu').append($('.brand-mark .letterbox-mark').cloneNode(true));
 render();
 </script>
 </body>

@@ -16,7 +16,7 @@ import (
 	"github.com/aaronl1011/letterbox/internal/ui"
 )
 
-func setupPage(data setupPageData) templ.Component {
+func setupPage(data setupPageData, mark markState) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -49,7 +49,7 @@ func setupPage(data setupPageData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = letterboxMark().Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = letterboxMark(mark).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -245,7 +245,7 @@ func setupPage(data setupPageData) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "</section><!-- Section 3: Your addresses & rules --><section class=\"lb-setup-card\" aria-labelledby=\"addresses-heading\"><h2 id=\"addresses-heading\">Your addresses &amp; wildcards</h2><p class=\"lb-setup-sub\">Map explicit aliases (like <code>read@</code> or <code>dev@</code>) and wildcard subdomains (like <code>*@mail.yourdomain.com</code>) to an Area and starting view.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "</section><!-- Section 3: Your addresses & rules --><section class=\"lb-setup-card\" aria-labelledby=\"addresses-heading\"><h2 id=\"addresses-heading\">Your addresses &amp; wildcards</h2><p class=\"lb-setup-sub\">Map explicit aliases (like <code>read@</code> or <code>dev@</code>) and wildcard subdomains (like <code>*@mail.example.com</code>) to an Area and starting view.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -393,7 +393,7 @@ func setupPage(data setupPageData) templ.Component {
 				}
 			}
 			if len(data.Accounts) > 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "<form class=\"lb-form-grid lb-form-divider\" method=\"post\" action=\"/setup/addresses\"><h3>Add an address or wildcard rule</h3><div class=\"lb-field-row\"><label class=\"lb-field\"><span>Address or pattern</span> <input name=\"pattern\" type=\"text\" placeholder=\"read@yourdomain.com or *@mail.yourdomain.com\" required></label> <label class=\"lb-field\"><span>Friendly name</span> <input name=\"friendly_name\" type=\"text\" placeholder=\"Reading, Shopping, Mail subdomain…\"></label></div><div class=\"lb-field-row\"><label class=\"lb-field\"><span>Receiving mailbox</span> <select name=\"account_id\" required>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "<form class=\"lb-form-grid lb-form-divider\" method=\"post\" action=\"/setup/addresses\"><h3>Add an address or wildcard rule</h3><div class=\"lb-field-row\"><label class=\"lb-field\"><span>Address or pattern</span> <input name=\"pattern\" type=\"text\" placeholder=\"read@example.com or *@mail.example.com\" required></label> <label class=\"lb-field\"><span>Friendly name</span> <input name=\"friendly_name\" type=\"text\" placeholder=\"Reading, Shopping, Mail subdomain…\"></label></div><div class=\"lb-field-row\"><label class=\"lb-field\"><span>Receiving mailbox</span> <select name=\"account_id\" required>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -537,7 +537,7 @@ func connectMailboxForm(form connectFormState, areas []addresses.Area, errMsg st
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, "\" placeholder=\"mail@aaronlewis.online\" autocomplete=\"email\" required></label> <input type=\"hidden\" name=\"area_id\" value=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, "\" placeholder=\"mail@example.com\" autocomplete=\"email\" required></label> <input type=\"hidden\" name=\"area_id\" value=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -708,7 +708,7 @@ func connectMailboxForm(form connectFormState, areas []addresses.Area, errMsg st
 			return templ_7745c5c3_Err
 		}
 		if form.Email == "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 73, "<div class=\"lb-field-row\"><label class=\"lb-field\"><span>Email address</span> <input name=\"email\" type=\"email\" placeholder=\"mail@aaronlewis.online\" required></label> <label class=\"lb-field\"><span>Mailbox password</span> <input name=\"password\" type=\"password\" autocomplete=\"current-password\" required></label> <label class=\"lb-field\"><span>Default area</span> <select name=\"area_id\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 73, "<div class=\"lb-field-row\"><label class=\"lb-field\"><span>Email address</span> <input name=\"email\" type=\"email\" placeholder=\"mail@example.com\" required></label> <label class=\"lb-field\"><span>Mailbox password</span> <input name=\"password\" type=\"password\" autocomplete=\"current-password\" required></label> <label class=\"lb-field\"><span>Default area</span> <select name=\"area_id\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -859,7 +859,7 @@ func connectMailboxForm(form connectFormState, areas []addresses.Area, errMsg st
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 92, "\" placeholder=\"imap.migadu.com\" required></label> <label class=\"lb-field lb-field-sm\"><span>Port</span> <input name=\"imap_port\" type=\"number\" value=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 92, "\" placeholder=\"imap.example.com\" required></label> <label class=\"lb-field lb-field-sm\"><span>Port</span> <input name=\"imap_port\" type=\"number\" value=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -905,7 +905,7 @@ func connectMailboxForm(form connectFormState, areas []addresses.Area, errMsg st
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 98, "\" placeholder=\"smtp.migadu.com\" required></label> <label class=\"lb-field lb-field-sm\"><span>Port</span> <input name=\"smtp_port\" type=\"number\" value=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 98, "\" placeholder=\"smtp.example.com\" required></label> <label class=\"lb-field lb-field-sm\"><span>Port</span> <input name=\"smtp_port\" type=\"number\" value=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -987,7 +987,7 @@ func connectMailboxForm(form connectFormState, areas []addresses.Area, errMsg st
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 108, "> <span>Save a copy to Sent after SMTP submission (recommended for Migadu)</span></label></details><div class=\"lb-form-actions\"><button class=\"lb-btn-primary\" type=\"submit\">Test &amp; connect mailbox</button></div></form></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 108, "> <span>Save a copy to Sent if your provider doesn’t do this automatically</span></label></details><div class=\"lb-form-actions\"><button class=\"lb-btn-primary\" type=\"submit\">Test &amp; connect mailbox</button></div></form></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

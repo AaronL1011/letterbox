@@ -46,15 +46,15 @@ func TestM4BackupWipeRestoreAndBlobGC(t *testing.T) {
 		}
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO accounts (id, owner_id, name, primary_email, username, imap_host, imap_port, imap_tls, smtp_host, smtp_port, smtp_tls, secret_ref, status, created_at, updated_at) VALUES
-				('acc-1', ?, 'Personal', 'mail@aaronlewis.online', 'mail@aaronlewis.online', 'imap.migadu.com', 993, 'tls', 'smtp.migadu.com', 465, 'tls', ?, 'active', ?, ?),
-				('acc-2', ?, 'Work', 'work@aaronlewis.online', 'work@aaronlewis.online', 'imap.migadu.com', 993, 'tls', 'smtp.migadu.com', 465, 'tls', ?, 'active', ?, ?)`,
+				('acc-1', ?, 'Personal', 'mail@example.com', 'mail@example.com', 'imap.migadu.com', 993, 'tls', 'smtp.migadu.com', 465, 'tls', ?, 'active', ?, ?),
+				('acc-2', ?, 'Work', 'work@example.com', 'work@example.com', 'imap.migadu.com', 993, 'tls', 'smtp.migadu.com', 465, 'tls', ?, 'active', ?, ?)`,
 			owner, sec1, now, now, owner, sec2, now, now); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO address_rules (id, owner_id, account_id, match_kind, pattern, is_override, friendly_name, area_id, default_destination, suppress_inbox, screen_new_senders, send_policy, created_at, updated_at) VALUES
-				('r-1', ?, 'acc-1', 'exact', 'mail@aaronlewis.online', 0, 'Personal', 'a-pers', 'inbox', 0, 1, 'via_mailbox', ?, ?),
-				('r-2', ?, 'acc-1', 'exact', 'noisy@mail.aaronlewis.online', 1, 'Noisy', 'a-pers', 'archive', 1, 0, 'disabled', ?, ?)`,
+				('r-1', ?, 'acc-1', 'exact', 'mail@example.com', 0, 'Personal', 'a-pers', 'inbox', 0, 1, 'via_mailbox', ?, ?),
+				('r-2', ?, 'acc-1', 'exact', 'noisy@mail.example.com', 1, 'Noisy', 'a-pers', 'archive', 1, 0, 'disabled', ?, ?)`,
 			owner, now, now, owner, now, now); err != nil {
 			return err
 		}
@@ -64,14 +64,14 @@ func TestM4BackupWipeRestoreAndBlobGC(t *testing.T) {
 	}
 
 	// Sender decision, Later deferral, Draft, Outbound op + live & orphaned blobs.
-	if err := st.UpsertSenderDecision(ctx, owner, "mail@aaronlewis.online", "nina@example.org", "inbox"); err != nil {
+	if err := st.UpsertSenderDecision(ctx, owner, "mail@example.com", "nina@example.org", "inbox"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.SetLaterOverride(ctx, owner, "msg-later", time.Now().UTC().Add(2*time.Hour).Format(time.RFC3339), "Tomorrow morning"); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.SaveDraft(ctx, storage.Draft{
-		ID: "dr-1", OwnerID: owner, AccountID: "acc-1", FromAddress: "mail@aaronlewis.online",
+		ID: "dr-1", OwnerID: owner, AccountID: "acc-1", FromAddress: "mail@example.com",
 		ToJSON: `["nina@example.org"]`, Subject: "Weekend plans", BodyText: "Bring coffee!",
 	}); err != nil {
 		t.Fatal(err)
@@ -95,7 +95,7 @@ func TestM4BackupWipeRestoreAndBlobGC(t *testing.T) {
 	}
 
 	if err := st.EnqueueOutbound(ctx, storage.OutboundOp{
-		ID: "out-1", OwnerID: owner, AccountID: "acc-1", FromAddress: "mail@aaronlewis.online",
+		ID: "out-1", OwnerID: owner, AccountID: "acc-1", FromAddress: "mail@example.com",
 		RcptJSON: `["nina@example.org"]`, ToDisplay: "nina@example.org", Subject: "Frozen outbound",
 		MimeBlobKey: liveOutHash, SendAfter: time.Now().UTC().Add(10 * time.Minute).Format(time.RFC3339), Status: "queued", SentAppendState: "pending",
 	}); err != nil {
@@ -103,7 +103,7 @@ func TestM4BackupWipeRestoreAndBlobGC(t *testing.T) {
 	}
 	if _, err := st.UpsertCachedMessage(ctx, storage.CachedMessage{
 		LocalMsgID: "msg-1", OwnerID: owner, AccountID: "acc-1", ConversationID: "c1",
-		SenderName: "Nina", SenderEmail: "nina@example.org", DeliveredTo: "mail@aaronlewis.online",
+		SenderName: "Nina", SenderEmail: "nina@example.org", DeliveredTo: "mail@example.com",
 		AreaID: "a-pers", View: "inbox", Subject: "Live raw mail", BodyText: "Hello",
 		RawBlobKey: liveRawHash, ReceivedAt: now,
 	}); err != nil {
@@ -207,7 +207,7 @@ func TestM4BackupWipeRestoreAndBlobGC(t *testing.T) {
 	if err != nil || !ok || wo.DeferLabel != "Tomorrow morning" {
 		t.Fatalf("restored workflow override mismatch: %+v ok=%v err=%v", wo, ok, err)
 	}
-	sd, ok, err := restored.GetSenderDecision(ctx, owner, "mail@aaronlewis.online", "nina@example.org")
+	sd, ok, err := restored.GetSenderDecision(ctx, owner, "mail@example.com", "nina@example.org")
 	if err != nil || !ok || sd.Destination != "inbox" {
 		t.Fatalf("restored sender decision mismatch: %+v ok=%v err=%v", sd, ok, err)
 	}
@@ -279,13 +279,13 @@ func TestM4SQLiteAndMemoryFootprint(t *testing.T) {
 			}
 			subj := fmt.Sprintf("Project update #%04d — quarterly architecture notes", i)
 			if i == 1337 {
-				subj = "Katoomba cabin lockbox confirmation"
+				subj = "Lakeside cabin lockbox confirmation"
 			}
-			body := fmt.Sprintf("Hello Aaron, here are the detailed notes for item %d across our mailboxes.", i)
+			body := fmt.Sprintf("Hello Alex, here are the detailed notes for item %d across our mailboxes.", i)
 			if _, err := stmt.ExecContext(ctx,
 				fmt.Sprintf("msg-%04d", i), owner, acct, fmt.Sprintf("conv-%04d", i),
 				fmt.Sprintf("<m%d@example.org>", i), "Sender Person", "sender@example.org",
-				"mail@aaronlewis.online", area, view, subj, body[:50], body, "<p>"+body+"</p>",
+				"mail@example.com", area, view, subj, body[:50], body, "<p>"+body+"</p>",
 				i%4 == 0, base.Add(-time.Duration(i)*time.Minute).Format(time.RFC3339),
 			); err != nil {
 				return err
@@ -305,7 +305,7 @@ func TestM4SQLiteAndMemoryFootprint(t *testing.T) {
 	}
 
 	searchStart := time.Now()
-	hits, err := st.ListMessages(ctx, owner, "inbox", "all", "Katoomba lockbox")
+	hits, err := st.ListMessages(ctx, owner, "inbox", "all", "Lakeside lockbox")
 	searchDur := time.Since(searchStart)
 	if err != nil || len(hits) != 1 || hits[0].LocalMsgID != "msg-1337" {
 		t.Fatalf("FTS5 search failed: hits=%d err=%v", len(hits), err)

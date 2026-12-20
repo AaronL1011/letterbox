@@ -50,7 +50,7 @@ func TestLookupMXMigadu(t *testing.T) {
 	svc := &Service{
 		Resolver: &fakeResolver{
 			mxs: map[string][]*net.MX{
-				"aaronlewis.online": {
+				"example.com": {
 					{Host: "aspmx1.migadu.com.", Pref: 10},
 					{Host: "aspmx2.migadu.com.", Pref: 20},
 				},
@@ -61,7 +61,7 @@ func TestLookupMXMigadu(t *testing.T) {
 		})},
 	}
 
-	res, err := svc.Lookup(context.Background(), "mail@aaronlewis.online")
+	res, err := svc.Lookup(context.Background(), "mail@example.com")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -151,7 +151,7 @@ func (s *Service) composePage(w http.ResponseWriter, r *http.Request) {
 		ErrorMsg:    strings.TrimSpace(r.URL.Query().Get("err")),
 		HasAccounts: len(opts) > 0,
 	}
-	httpx.Render(w, r, http.StatusOK, composePageView(data))
+	httpx.Render(w, r, http.StatusOK, composePageView(data, s.unfilteredMark(r)))
 }
 
 func (s *Service) saveDraft(w http.ResponseWriter, r *http.Request) {
@@ -258,7 +258,7 @@ func (s *Service) sendMail(w http.ResponseWriter, r *http.Request) {
 			SendOptions: opts,
 			ErrorMsg:    err.Error(),
 			HasAccounts: len(opts) > 0,
-		}))
+		}, s.unfilteredMark(r)))
 		return
 	}
 
@@ -524,7 +524,7 @@ func estimateBodyHeight(bodyText string, isReading bool) int {
 }
 
 // replySelectOptions returns the clean dropdown options for the inline reply From selector,
-// always ensuring the resolved/draft From address (e.g. airbnb@mail.aaronlewis.online) is included.
+// always ensuring the resolved/draft From address (e.g. travel@mail.example.com) is included.
 func replySelectOptions(opts []sender.SendableOption, selected string) []sender.SendableOption {
 	var out []sender.SendableOption
 	hasSelected := false

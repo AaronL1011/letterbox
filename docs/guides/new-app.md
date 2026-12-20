@@ -5,8 +5,11 @@ upgrade: the platform's code is yours.
 
 ## Generate it
 
+Set `TEMPLATE_MODULE` to the published module path of the template you want to use:
+
 ```sh
-go run golang.org/x/tools/cmd/gonew@latest github.com/aaronl1011/bootstrap-template example.com/acme
+TEMPLATE_MODULE=github.com/your-org/bootstrap-template
+go run golang.org/x/tools/cmd/gonew@latest "$TEMPLATE_MODULE" example.com/acme
 cd acme
 make init
 ```
@@ -92,7 +95,7 @@ merged. The platform (`internal/platform`, `internal/modules`, `web/lib`) is whe
 slowly. To see what changed between two template versions in your own module path:
 
 ```sh
-git clone https://github.com/aaronl1011/bootstrap-template template && cd template
+git clone "https://$TEMPLATE_MODULE" template && cd template
 git worktree add ../old <old-version> && git worktree add ../new <new-version>
 for d in ../old ../new; do (cd $d && go run ./cmd/rename example.com/acme); done
 cd .. && git diff --no-index old new > template.patch        # paths start a/old/…, b/new/…

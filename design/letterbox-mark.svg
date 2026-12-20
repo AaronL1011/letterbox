@@ -1,71 +1,127 @@
-<svg xmlns="http://www.w3.org/2000/svg" class="letterbox-mark" width="40" height="36" viewBox="0 0 36 32" role="img" aria-labelledby="letterbox-mark-title">
-  <title id="letterbox-mark-title">Red pixel mailbox, dropping into place and opening its door</title>
+<svg xmlns="http://www.w3.org/2000/svg" id="still" class="letterbox-mark" width="40" height="36" viewBox="0 0 40 36" role="img" aria-labelledby="letterbox-mark-title" shape-rendering="crispEdges">
+  <title id="letterbox-mark-title">Red pixel mailbox with a letter inside</title>
+  <!-- Give the drop headroom in the webmail header without padding the favicon. -->
+  <view id="entrance" viewBox="0 -16 40 52"/>
+  <view id="entrance-empty" viewBox="0 -16 40 52"/>
+  <view id="empty" viewBox="0 0 40 36"/>
   <style>
-    .letterbox-mark {
-      display: block;
-      overflow: visible;
-      fill: none;
-      stroke: none;
-      shape-rendering: crispEdges;
+    /* Only the header requests an empty box. The unqualified favicon always has mail. */
+    :is(#empty, #entrance-empty):target ~ .mailbox-body .envelope { display: none; }
+    #empty:target ~ .mailbox-body, #empty:target ~ .mailbox-body g { animation: none; }
+    /* The unanimated drawing is the resting pose. #still also works in an img. */
+    @media (prefers-reduced-motion: no-preference) and (min-width: 36px) {
+      svg:not(:target) .mailbox-body { animation: drop 400ms step-end both, appear 80ms steps(4) both; }
+      /* The latch gives 40ms after impact. The lid gains speed, hits its stop, then kicks back. */
+      svg:not(:target) .closed  { animation: cel 300ms; }
+      svg:not(:target) .ajar    { animation: cel 110ms 300ms; }
+      svg:not(:target) .swing   { animation: cel 70ms 410ms; }
+      svg:not(:target) .half    { animation: cel 55ms 480ms; }
+      svg:not(:target) .low     { animation: cel 45ms 535ms; }
+      svg:not(:target) .edge    { animation: cel 35ms 580ms; }
+      svg:not(:target) .inside  { animation: cel 35ms 615ms; }
+      svg:not(:target) .rebound { animation: cel 35ms 650ms, cel 60ms 800ms; }
+      svg:not(:target) .bottom  { animation: cel 45ms 720ms; }
+      svg:not(:target) .open    { animation: hide 685ms, hide 45ms 720ms, hide 60ms 800ms; }
     }
-    .letterbox-mark .mailbox-body {
-      transform-box: view-box;
-      transform-origin: 22px 23px;
-      animation: letterbox-drop 1400ms both;
-    }
-    .letterbox-mark .mailbox-door {
-      /* Bottom hinge. A 2D projection keeps the SVG portable, without a 3D scene. */
-      transform-box: view-box;
-      transform-origin: 7px 22px;
-      transform: matrix(1, 0, .255, -.35, 0, 0);
-      animation: letterbox-door-open 1400ms both;
-    }
-    @keyframes letterbox-drop {
-      0%, 10% { transform: translateY(-16px); animation-timing-function: cubic-bezier(.5, 0, .85, .45); }
-      34% { transform: translateY(1px); animation-timing-function: cubic-bezier(.15, .65, .35, 1); }
-      46% { transform: translateY(-3px); animation-timing-function: cubic-bezier(.5, 0, .85, .45); }
-      57% { transform: translateY(0px); animation-timing-function: ease-out; }
-      64% { transform: translateY(-1px); animation-timing-function: ease-in; }
-      72%, 100% { transform: translateY(0px); }
-    }
-    @keyframes letterbox-door-open {
-      0%, 34% { transform: matrix(1, 0, 0, 1, 0, 0); animation-timing-function: ease-in; }
-      /* The longer door keeps the same horizontal reach throughout its swing. */
-      46% { transform: matrix(1, 0, .102, .55, 0, 0); animation-timing-function: ease-out; }
-      60% { transform: matrix(1, 0, .357, -.52, 0, 0); animation-timing-function: ease-in-out; }
-      73% { transform: matrix(1, 0, .1955, -.2, 0, 0); animation-timing-function: ease-in-out; }
-      84% { transform: matrix(1, 0, .289, -.4, 0, 0); animation-timing-function: ease-in-out; }
-      94%, 100% { transform: matrix(1, 0, .255, -.35, 0, 0); }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .letterbox-mark .mailbox-body,
-      .letterbox-mark .mailbox-door { animation: none; }
+    @keyframes cel { from, to { visibility: visible; } }
+    @keyframes hide { from, to { visibility: hidden; } }
+    @keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes drop {
+      /* Gravity on the pixel grid: travel 1, 3, 5, then 7 pixels in equal 60ms intervals. */
+      0%  { transform: translateY(-18px); }
+      15% { transform: translateY(-17px); animation-timing-function: steps(3); }
+      30% { transform: translateY(-14px); animation-timing-function: steps(5); }
+      45% { transform: translateY(-9px); animation-timing-function: steps(7); }
+      60% { transform: translateY(-2px); animation-timing-function: steps(3); }
+      /* Hit at 260ms, give one pixel, then a single two-pixel rebound. */
+      65% { transform: translateY(1px); }
+      72%, 100% { transform: translateY(0); }
+      77%, 93% { transform: translateY(-1px); }
+      83% { transform: translateY(-2px); }
     }
   </style>
-  <!-- Tight, landscape silhouette: the box only. No post, mounting bracket or ground shadow. -->
   <g class="mailbox-body">
-    <!-- Three extra pixel rows in the walls; roof profile and width stay unchanged. -->
-    <path fill="#ac392b" d="M12 2h17v2h3v4h2v15H7V8h2V4h3z"/>
-    <path fill="#df6248" d="M12 2h17v2h3v3H20V4h-8z"/>
-    <path fill="#c94b35" d="M20 7h12v1h2v13H22V8h-2z"/>
-    <path fill="#973126" d="M7 21h27v2H7z"/>
-    <!-- Raised postal flag, kept simple enough to read at 40px. -->
-    <path fill="#933026" d="M27 6h2v13h-2z"/>
-    <path fill="#ee7658" d="M27 4h6v4h-6z"/>
-    <path fill="#e9a28a" d="M27 4h6v1h-6z"/>
-    <!-- The mouth and a letter are revealed only as the door drops. -->
-    <path fill="#752c25" d="M8 21V8h2V5h3V3h4v2h3v3h1v13z"/>
-    <path fill="#512923" d="M10 20V9h2V6h5v3h2v11z"/>
-    <path fill="#f5e6cd" d="M10 17h9v3h-9z"/>
-    <path fill="#d2b999" d="M10 17h2v1h2v1h2v-1h3v-1h-9z"/>
-    <!-- The taller door pivots from the new floor, retaining the original bounce. -->
-    <g class="mailbox-door">
-      <path fill="#b43c2d" d="M7 22V8h2V4h3V2h5v2h3v4h2v14z"/>
-      <path fill="#d9563d" d="M9 20V8h2V5h3V4h2v2h2v3h2v11z"/>
-      <path fill="#ed8a68" d="M11 5h6v1h-6zM9 8h1v10H9z"/>
-      <path fill="#7e2e25" d="M12 8h5v2h-5z"/>
-      <path fill="#a53a2a" d="M7 20h15v2H7z"/>
+    <!-- Enamel shell, rolled lower lip and raised flag. -->
+    <path fill="#973126" d="M13 2h19v2h4v4h2v18H8V8h2V4h3z"/>
+    <path fill="#df6248" d="M13 2h19v2h4v4H13z"/>
+    <path fill="#f58b66" d="M15 2h16v1H15z"/>
+    <path fill="#c94b35" d="M22 8h16v15H22z"/>
+    <path fill="#b43c2d" d="M25 22h13v2H25z"/>
+    <path fill="#933026" d="M30 6h2v12h1v2h-4v-2h1z"/>
+    <path fill="#ee7658" d="M30 4h7v5h-7z"/>
+    <path fill="#ffae86" d="M30 4h7v1h-7z"/>
+    <!-- Recessed mouth and envelope. -->
+    <path fill="#b43c2d" d="M8 24V8h2V4h3V2h7v2h3v4h2v16z"/>
+    <path fill="#752c25" d="M9 24V9h2V5h3V4h5v1h3v4h2v15z"/>
+    <path fill="#512923" d="M11 23V10h2V7h7v3h2v13z"/>
+    <g class="envelope">
+      <path fill="#fff0d6" d="M11 18h11v5H11z"/>
+      <path fill="#d2ad8c" d="M11 18h2v1h2v1h3v-1h2v-1h2v1h-2v1h-2v1h-3v-1h-2v-1h-2z"/>
+      <path fill="#e7c9a4" d="M11 22h11v1H11z"/>
     </g>
-    <path fill="#f08a68" d="M8 21h13v1H8z"/>
+    <!-- Each cel meets the same hinge at y=24. The outside handle disappears edge-on. -->
+    <g class="closed" visibility="hidden">
+      <path fill="#b43c2d" d="M8 24V8h2V4h3V2h7v2h3v4h2v16z"/>
+      <path fill="#d9563d" d="M10 22V9h2V6h2V4h5v2h2v3h2v13z"/>
+      <path fill="#f58b66" d="M14 4h5v1h-5zM12 6h2v1h-2zM10 9h1v11h-1z"/>
+      <path fill="#872c22" d="M13 9h7v3h-7z"/>
+      <path fill="#ffae86" d="M13 9h7v1h-7z"/>
+    </g>
+    <g class="ajar" visibility="hidden">
+      <path fill="#a53528" d="M8 24v-8H7V9h2V6h3V4h7v2h3v3h2v7h1v8z"/>
+      <path fill="#d9563d" d="M10 22v-6H9v-6h2V7h2V6h5v1h2v3h2v6h1v6z"/>
+      <path fill="#f58b66" d="M13 6h5v1h-5zM9 10h1v6H9zM10 16h1v4h-1z"/>
+      <path fill="#872c22" d="M12 10h7v3h-7z"/>
+      <path fill="#ffae86" d="M12 10h7v1h-7z"/>
+    </g>
+    <g class="swing" visibility="hidden">
+      <path fill="#a53528" d="M8 24v-4H7v-4H6v-5h2V9h2V7h7v2h3v2h2v5h1v4h1v3h1v1z"/>
+      <path fill="#d9563d" d="M10 22v-2H9v-4H8v-4h1v-2h3V9h4v2h2v2h2v3h1v4h1v2z"/>
+      <path fill="#f58b66" d="M12 9h4v1h-4zM8 12h1v4H8zM9 16h1v4H9z"/>
+      <path fill="#872c22" d="M11 12h7v3h-7z"/>
+      <path fill="#ffae86" d="M11 12h7v1h-7z"/>
+    </g>
+    <g class="half" visibility="hidden">
+      <path fill="#a53528" d="M8 24v-2H7v-3H6v-2H5v-3h2v-2h2v-1h7v1h3v2h2v3h1v2h1v3h1v1h1v1z"/>
+      <path fill="#d9563d" d="M10 22H9v-3H8v-2H7v-2h2v-1h2v-1h4v1h2v1h2v2h1v2h1v3z"/>
+      <path fill="#f58b66" d="M7 15h1v2H7zM8 17h1v2H8zM9 19h1v2H9z"/>
+      <path fill="#872c22" d="M10 15h7v2h-7z"/>
+      <path fill="#ffae86" d="M10 15h7v1h-7z"/>
+    </g>
+    <g class="low" visibility="hidden">
+      <path fill="#a53528" d="M8 24v-1H6v-2H4v-1H3v-2h2v-1h3v-1h7v1h3v1h2v2h2v1h1v2h2v1z"/>
+      <path fill="#d9563d" d="M9 23v-1H7v-2H5v-1h2v-1h9v1h2v1h2v1h1v2z"/>
+      <path fill="#f58b66" d="M5 19h2v1H5zM7 20h1v2H7z"/>
+      <path fill="#872c22" d="M9 19h7v2H9z"/>
+    </g>
+    <g class="edge" visibility="hidden">
+      <path fill="#872c22" d="M2 22h17v1h6v2H6v-1H2z"/>
+      <path fill="#ee7658" d="M2 22h17v1H2z"/>
+    </g>
+    <!-- The inner face shows its raised rim instead of a mirrored handle. -->
+    <g class="inside" visibility="hidden">
+      <path fill="#872c22" d="M8 24h17v2h-3v1h-3v1h-3v1H5v-1H2v-2h3v-1h3z"/>
+      <path fill="#df6248" d="M8 24h16v1h-3v1h-3v1h-3v1H6v-1H3v-1h3v-1h2z"/>
+      <path fill="#b43c2d" d="M9 25h10v1h-3v1H7v-1h2z"/>
+    </g>
+    <g class="rebound" visibility="hidden">
+      <path fill="#872c22" d="M8 24h17v2h-2v1h-2v1h-2v1h-3v2H6v-1H3v-1H2v-3h3v-1h3z"/>
+      <path fill="#df6248" d="M8 24h16v1h-2v1h-3v1h-3v2H6v-1H3v-1H2v-1h3v-1h3z"/>
+      <path fill="#b43c2d" d="M10 25h10v1h-3v1h-2v1H7v-1H5v-1h5z"/>
+      <path fill="#f58b66" d="M6 28h10v1H6z"/>
+    </g>
+    <g class="bottom" visibility="hidden">
+      <path fill="#872c22" d="M8 24h17v2h-1v2h-2v2h-1v2h-2v2h-3v1H8v-1H5v-2H3v-3h2v-2h1v-2h2z"/>
+      <path fill="#df6248" d="M8 24h16v2h-2v2h-1v2h-2v2h-3v1H8v-1H5v-2H3v-1h2v-2h1v-2h2z"/>
+      <path fill="#b43c2d" d="M10 25h11v1h-1v2h-2v2h-3v1H9v-1H7v-2h1v-1h2z"/>
+      <path fill="#f58b66" d="M5 30h3v1H5zM8 32h8v1H8z"/>
+    </g>
+    <g class="open">
+      <path fill="#872c22" d="M8 24h17v2h-2v1h-1v2h-2v1h-2v2h-3v1H7v-1H4v-1H2v-3h2v-1h2v-2h2z"/>
+      <path fill="#df6248" d="M8 24h16v1h-2v2h-2v1h-2v2h-3v1H7v-1H4v-1H2v-1h2v-1h2v-2h2z"/>
+      <path fill="#b43c2d" d="M10 25h11v1h-2v1h-2v1h-2v1H8v-1H6v-1h2v-1h2z"/>
+      <path fill="#f58b66" d="M4 29h3v1H4zM7 30h8v1H7z"/>
+    </g>
+    <path fill="#f58b66" d="M9 23h15v1H9z"/>
   </g>
 </svg>

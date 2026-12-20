@@ -7,13 +7,13 @@ import (
 	"github.com/aaronl1011/letterbox/internal/ui"
 )
 
-templ setupPage(data setupPageData) {
+templ setupPage(data setupPageData, mark markState) {
 	@ui.Page("Mailboxes & addresses") {
 		<div class="lb-setup-shell">
 			<header class="lb-setup-header">
 				<a class="lb-brand" href="/">
 					<span class="lb-brand-mark" aria-hidden="true">
-						@letterboxMark()
+						@letterboxMark(mark)
 					</span>
 					<span>letterbox</span>
 				</a>
@@ -80,7 +80,7 @@ templ setupPage(data setupPageData) {
 				<!-- Section 3: Your addresses & rules -->
 				<section class="lb-setup-card" aria-labelledby="addresses-heading">
 					<h2 id="addresses-heading">Your addresses &amp; wildcards</h2>
-					<p class="lb-setup-sub">Map explicit aliases (like <code>read@</code> or <code>dev@</code>) and wildcard subdomains (like <code>*@mail.yourdomain.com</code>) to an Area and starting view.</p>
+					<p class="lb-setup-sub">Map explicit aliases (like <code>read@</code> or <code>dev@</code>) and wildcard subdomains (like <code>*@mail.example.com</code>) to an Area and starting view.</p>
 					if len(data.Rules) > 0 {
 						<ul class="lb-setup-list">
 							for _, r := range data.Rules {
@@ -118,7 +118,7 @@ templ setupPage(data setupPageData) {
 							<div class="lb-field-row">
 								<label class="lb-field">
 									<span>Address or pattern</span>
-									<input name="pattern" type="text" placeholder="read@yourdomain.com or *@mail.yourdomain.com" required/>
+									<input name="pattern" type="text" placeholder="read@example.com or *@mail.example.com" required/>
 								</label>
 								<label class="lb-field">
 									<span>Friendly name</span>
@@ -205,7 +205,7 @@ templ connectMailboxForm(form connectFormState, areas []addresses.Area, errMsg s
 					name="email"
 					type="email"
 					value={ form.Email }
-					placeholder="mail@aaronlewis.online"
+					placeholder="mail@example.com"
 					autocomplete="email"
 					required
 				/>
@@ -235,7 +235,7 @@ templ connectMailboxForm(form connectFormState, areas []addresses.Area, errMsg s
 				<div class="lb-field-row">
 					<label class="lb-field">
 						<span>Email address</span>
-						<input name="email" type="email" placeholder="mail@aaronlewis.online" required/>
+						<input name="email" type="email" placeholder="mail@example.com" required/>
 					</label>
 					<label class="lb-field">
 						<span>Mailbox password</span>
@@ -273,7 +273,7 @@ templ connectMailboxForm(form connectFormState, areas []addresses.Area, errMsg s
 				<div class="lb-field-row">
 					<label class="lb-field">
 						<span>IMAP host</span>
-						<input name="imap_host" type="text" value={ form.IMAPHost } placeholder="imap.migadu.com" required/>
+						<input name="imap_host" type="text" value={ form.IMAPHost } placeholder="imap.example.com" required/>
 					</label>
 					<label class="lb-field lb-field-sm">
 						<span>Port</span>
@@ -290,7 +290,7 @@ templ connectMailboxForm(form connectFormState, areas []addresses.Area, errMsg s
 				<div class="lb-field-row">
 					<label class="lb-field">
 						<span>SMTP host</span>
-						<input name="smtp_host" type="text" value={ form.SMTPHost } placeholder="smtp.migadu.com" required/>
+						<input name="smtp_host" type="text" value={ form.SMTPHost } placeholder="smtp.example.com" required/>
 					</label>
 					<label class="lb-field lb-field-sm">
 						<span>Port</span>
@@ -320,7 +320,7 @@ templ connectMailboxForm(form connectFormState, areas []addresses.Area, errMsg s
 				</div>
 				<label class="lb-check">
 					<input type="checkbox" name="append_sent" value="1" checked?={ form.AppendSent }/>
-					<span>Save a copy to Sent after SMTP submission (recommended for Migadu)</span>
+					<span>Save a copy to Sent if your provider doesn’t do this automatically</span>
 				</label>
 			</details>
 

@@ -25,7 +25,7 @@ export APP_PUBLIC_URL="http://127.0.0.1:${PORT}"
 export APP_DATA_DIR="$DATA"
 export APP_WEB_DIR="$ROOT/web/dist"
 export LETTERBOX_SECRET_KEY="$SECRET_KEY"
-export LETTERBOX_OWNER_EMAIL="mail@aaronlewis.online"
+export LETTERBOX_OWNER_EMAIL="mail@example.com"
 
 echo "1. Booting fresh Letterbox instance to initialize databases..."
 "$BIN" >"$TMP/srv1.log" 2>&1 &
@@ -45,26 +45,26 @@ INSERT INTO areas (id, owner_id, name, sort_order, created_at, updated_at) VALUE
   ('area-p', 'owner-v', 'Personal', 0, '2026-04-18T00:00:00Z', '2026-04-18T00:00:00Z'),
   ('area-w', 'owner-v', 'Work',     1, '2026-04-18T00:00:00Z', '2026-04-18T00:00:00Z');
 INSERT INTO accounts (id, owner_id, name, primary_email, username, imap_host, imap_port, imap_tls, smtp_host, smtp_port, smtp_tls, secret_ref, status, created_at, updated_at) VALUES
-  ('acc-1', 'owner-v', 'Personal', 'mail@aaronlewis.online', 'mail@aaronlewis.online', 'imap.migadu.com', 993, 'tls', 'smtp.migadu.com', 465, 'tls', 'sec-1', 'paused', '2026-04-18T00:00:00Z', '2026-04-18T00:00:00Z'),
-  ('acc-2', 'owner-v', 'Work',     'work@aaronlewis.online', 'work@aaronlewis.online', 'imap.migadu.com', 993, 'tls', 'smtp.migadu.com', 465, 'tls', 'sec-2', 'paused', '2026-04-18T00:00:00Z', '2026-04-18T00:00:00Z');
+  ('acc-1', 'owner-v', 'Personal', 'mail@example.com', 'mail@example.com', 'imap.example.com', 993, 'tls', 'smtp.example.com', 465, 'tls', 'sec-1', 'paused', '2026-04-18T00:00:00Z', '2026-04-18T00:00:00Z'),
+  ('acc-2', 'owner-v', 'Work',     'work@example.com', 'work@example.com', 'imap.example.com', 993, 'tls', 'smtp.example.com', 465, 'tls', 'sec-2', 'paused', '2026-04-18T00:00:00Z', '2026-04-18T00:00:00Z');
 INSERT INTO address_rules (id, owner_id, account_id, match_kind, pattern, is_override, friendly_name, area_id, default_destination, suppress_inbox, screen_new_senders, send_policy, created_at, updated_at) VALUES
-  ('r-wild', 'owner-v', 'acc-1', 'wildcard_domain', '*@mail.aaronlewis.online', 0, 'One-off', 'area-p', 'inbox', 0, 1, 'via_mailbox', '2026-04-18T00:00:00Z', '2026-04-18T00:00:00Z'),
-  ('r-mute', 'owner-v', 'acc-1', 'exact', 'noisy@mail.aaronlewis.online', 1, 'Noisy', 'area-p', 'archive', 1, 0, 'disabled', '2026-04-18T00:00:00Z', '2026-04-18T00:00:00Z');
+  ('r-wild', 'owner-v', 'acc-1', 'wildcard_domain', '*@mail.example.com', 0, 'One-off', 'area-p', 'inbox', 0, 1, 'via_mailbox', '2026-04-18T00:00:00Z', '2026-04-18T00:00:00Z'),
+  ('r-mute', 'owner-v', 'acc-1', 'exact', 'noisy@mail.example.com', 1, 'Noisy', 'area-p', 'archive', 1, 0, 'disabled', '2026-04-18T00:00:00Z', '2026-04-18T00:00:00Z');
 INSERT INTO drafts (id, owner_id, account_id, from_address, to_json, subject, body_text, updated_at) VALUES
-  ('dr-1', 'owner-v', 'acc-1', 'mail@aaronlewis.online', '["nina@example.org"]', 'Backup check', 'Still here after restore!', '2026-04-18T00:00:00Z');
+  ('dr-1', 'owner-v', 'acc-1', 'mail@example.com', '["nina@example.org"]', 'Backup check', 'Still here after restore!', '2026-04-18T00:00:00Z');
 INSERT INTO workflow_overrides (owner_id, local_msg_id, view, defer_until, defer_label, updated_at) VALUES
   ('owner-v', 'msg-later-1', 'later', '2099-04-19T08:00:00Z', 'Tomorrow morning', '2026-04-18T00:00:00Z');
 SQL
 
 # Seed one live outbound blob and one orphaned blob on disk.
-LIVE_HASH="$(printf 'From: mail@aaronlewis.online\r\n\r\nLive outbound' | shasum -a 256 | awk '{print $1}')"
+LIVE_HASH="$(printf 'From: mail@example.com\r\n\r\nLive outbound' | shasum -a 256 | awk '{print $1}')"
 ORPHAN_HASH="$(printf 'orphaned junk blob' | shasum -a 256 | awk '{print $1}')"
 mkdir -p "$DATA/blobs/owner-v/${LIVE_HASH:0:2}" "$DATA/blobs/owner-v/${ORPHAN_HASH:0:2}"
-printf 'From: mail@aaronlewis.online\r\n\r\nLive outbound' > "$DATA/blobs/owner-v/${LIVE_HASH:0:2}/${LIVE_HASH}"
+printf 'From: mail@example.com\r\n\r\nLive outbound' > "$DATA/blobs/owner-v/${LIVE_HASH:0:2}/${LIVE_HASH}"
 printf 'message/rfc822' > "$DATA/blobs/owner-v/${LIVE_HASH:0:2}/${LIVE_HASH}.type"
 printf 'orphaned junk blob' > "$DATA/blobs/owner-v/${ORPHAN_HASH:0:2}/${ORPHAN_HASH}"
 printf 'application/octet-stream' > "$DATA/blobs/owner-v/${ORPHAN_HASH:0:2}/${ORPHAN_HASH}.type"
-sqlite3 "$DATA/durable.db" "INSERT INTO outbound_operations (id, owner_id, account_id, from_address, rfc_message_id, rcpt_json, mime_blob_key, status, send_after, sent_append_state, created_at, updated_at) VALUES ('out-1', 'owner-v', 'acc-1', 'mail@aaronlewis.online', '<verify-out@aaronlewis.online>', '[\"nina@example.org\"]', '${LIVE_HASH}', 'queued', '2099-01-01T00:00:00Z', 'pending', '2026-04-18T00:00:00Z', '2026-04-18T00:00:00Z');"
+sqlite3 "$DATA/durable.db" "INSERT INTO outbound_operations (id, owner_id, account_id, from_address, rfc_message_id, rcpt_json, mime_blob_key, status, send_after, sent_append_state, created_at, updated_at) VALUES ('out-1', 'owner-v', 'acc-1', 'mail@example.com', '<verify-out@example.com>', '[\"nina@example.org\"]', '${LIVE_HASH}', 'queued', '2099-01-01T00:00:00Z', 'pending', '2026-04-18T00:00:00Z', '2026-04-18T00:00:00Z');"
 
 echo "3. Running blob GC (--now) before backup..."
 GC_OUT="$("$BIN" gc --now)"

@@ -130,7 +130,7 @@ function openEditAddressModal(trigger: HTMLElement | null): void {
 		// "Add an address" mode
 		if (titleEl) titleEl.textContent = "One address, one purpose";
 		if (captionEl) captionEl.textContent = "Create a rule for an alias, wildcard subdomain, or one-off address.";
-		if (hintEl) hintEl.textContent = "Use an alias (e.g. dev@domain) or wildcard (e.g. *@mail.domain).";
+		if (hintEl) hintEl.textContent = "Use an alias (e.g. dev@example.com) or wildcard (e.g. *@mail.example.com).";
 		if (ruleIDInput) ruleIDInput.value = "";
 		if (isOverrideInput) isOverrideInput.value = "0";
 		if (emailInput) {

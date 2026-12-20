@@ -212,7 +212,29 @@ var navViews = []viewItem{
 	{Key: "archive", Title: "Archive"},
 }
 
+type markState struct {
+	HasMail bool
+	Animate bool
+}
+
+func headerMark(r *http.Request, counts map[string]int) markState {
+	// CountViews groups by folder: the Inbox row exists even when all its mail is read.
+	_, hasMail := counts["inbox"]
+	// Folder, search and message links all load a new document within the same shell.
+	ref, _ := url.Parse(r.Referer())
+	internal := ref != nil && ref.Host == r.Host && (ref.Path == "/" || ref.Path == "/compose" || ref.Path == "/setup")
+	return markState{HasMail: hasMail, Animate: r.Method == http.MethodGet && !internal}
+}
+
+// Compose and setup have no active area filter or folder badges.
+func (s *Service) unfilteredMark(r *http.Request) markState {
+	p, _ := identity.From(r.Context())
+	counts, _ := s.store.CountViews(r.Context(), p.Actor, "all")
+	return headerMark(r, counts)
+}
+
 type pageData struct {
+	Mark                markState
 	View                string
 	ViewTitle           string
 	Area                string
@@ -414,6 +436,7 @@ func (s *Service) buildPageData(r *http.Request) (pageData, error) {
 		AreaTitle:           areaTitle,
 		Areas:               areas,
 		AreaNames:           areaNames,
+		Mark:                headerMark(r, counts),
 		ViewCounts:          counts,
 		AccountCount:        len(accts),
 		Accounts:            accts,
@@ -455,7 +478,7 @@ func (s *Service) listPartial(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, err)
 		return
 	}
-	httpx.Render(w, r, http.StatusOK, messageList(data))
+	httpx.Render(w, r, http.StatusOK, listRefresh(data))
 }
 
 func (s *Service) messageBody(w http.ResponseWriter, r *http.Request) {
@@ -619,7 +642,7 @@ func (s *Service) setupPage(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, err)
 		return
 	}
-	httpx.Render(w, r, http.StatusOK, setupPage(data))
+	httpx.Render(w, r, http.StatusOK, setupPage(data, s.unfilteredMark(r)))
 }
 
 func (s *Service) discoverServer(w http.ResponseWriter, r *http.Request) {
@@ -677,7 +700,7 @@ func (s *Service) discoverServer(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, err)
 		return
 	}
-	httpx.Render(w, r, http.StatusOK, setupPage(data))
+	httpx.Render(w, r, http.StatusOK, setupPage(data, s.unfilteredMark(r)))
 }
 
 func (s *Service) connectAccount(w http.ResponseWriter, r *http.Request) {
@@ -740,7 +763,7 @@ func (s *Service) connectAccount(w http.ResponseWriter, r *http.Request) {
 			httpx.Error(w, r, err)
 			return
 		}
-		httpx.Render(w, r, http.StatusUnprocessableEntity, setupPage(data))
+		httpx.Render(w, r, http.StatusUnprocessableEntity, setupPage(data, s.unfilteredMark(r)))
 	}
 
 	if in.PrimaryEmail == "" || in.IMAPHost == "" || in.SMTPHost == "" || in.Password == "" {

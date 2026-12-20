@@ -530,7 +530,8 @@ func (s *Store) GetCIDAttachment(ctx context.Context, ownerID, localMsgID, cid s
 	return a, err
 }
 
-// CountViews returns unread message counts for Inbox and total counts for Later & screening.
+// CountViews returns unread counts for Inbox and totals for Later and screening.
+// A present Inbox key with a zero count means it contains only read mail.
 func (s *Store) CountViews(ctx context.Context, ownerID, areaID string) (map[string]int, error) {
 	counts := make(map[string]int)
 	allAreas := areaID == "" || areaID == "all"
@@ -564,9 +565,7 @@ func (s *Store) CountViews(ctx context.Context, ownerID, areaID string) (map[str
 			if err := rows.Scan(&v, &n); err != nil {
 				return err
 			}
-			if n > 0 {
-				counts[v] = n
-			}
+			counts[v] = n
 		}
 		return rows.Err()
 	})

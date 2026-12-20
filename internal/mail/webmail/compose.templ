@@ -9,13 +9,13 @@ import (
 	"github.com/aaronl1011/letterbox/internal/ui"
 )
 
-templ composePageView(data composePageData) {
+templ composePageView(data composePageData, mark markState) {
 	@ui.Page("Write a message") {
 		<div class="lb-setup-shell">
 			<header class="lb-setup-header">
 				<a class="lb-brand" href="/">
 					<span class="lb-brand-mark" aria-hidden="true">
-						@letterboxMark()
+						@letterboxMark(mark)
 					</span>
 					<span>letterbox</span>
 				</a>
@@ -62,7 +62,7 @@ templ composePageView(data composePageData) {
 										type="email"
 										list="sendableAddresses"
 										value={ data.Form.FromAddress }
-										placeholder="mail@aaronlewis.online"
+										placeholder="mail@example.com"
 										required
 									/>
 									<datalist id="sendableAddresses">

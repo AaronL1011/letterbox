@@ -26,7 +26,7 @@ func TestAccountCreateEncryptsSecretAndSeedsPrimaryRule(t *testing.T) {
 
 	acct, err := acctStore.Create(ctx, "owner-1", CreateInput{
 		Name:           "Personal",
-		PrimaryEmail:   "mail@aaronlewis.online",
+		PrimaryEmail:   "mail@example.com",
 		Password:       "super-secret-migadu-pass",
 		IMAPHost:       "imap.migadu.com",
 		IMAPPort:       993,
@@ -55,7 +55,7 @@ func TestAccountCreateEncryptsSecretAndSeedsPrimaryRule(t *testing.T) {
 
 	// Primary address rule must exist and be bound to this account.
 	rules, err := addrStore.ListRulesByAccount(ctx, "owner-1", acct.ID)
-	if err != nil || len(rules) != 1 || rules[0].Pattern != "mail@aaronlewis.online" || rules[0].SendPolicy != addresses.SendViaMailbox {
+	if err != nil || len(rules) != 1 || rules[0].Pattern != "mail@example.com" || rules[0].SendPolicy != addresses.SendViaMailbox {
 		t.Fatalf("unexpected seeded rules: %+v err=%v", rules, err)
 	}
 
