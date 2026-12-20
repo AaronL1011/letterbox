@@ -305,7 +305,7 @@ func mailDialogs(data pageData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "\"><header class=\"lb-dialog-head\"><div><h2 id=\"requestTitle\">New senders</h2><p>A quick introduction before they’re in your inbox.</p></div><button type=\"button\" class=\"lb-square-button\" data-close-dialog=\"requestDialog\" aria-label=\"Close new senders\">×</button></header><div class=\"lb-dialog-body lb-dialog-scroll\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "\"><header class=\"lb-dialog-head\"><div><h2 id=\"requestTitle\">New senders</h2><p>A quick introduction before they’re in your inbox.</p></div><button type=\"button\" class=\"lb-square-button\" data-close-dialog=\"requestDialog\" aria-label=\"Close new senders\">×</button></header><div class=\"lb-dialog-body\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

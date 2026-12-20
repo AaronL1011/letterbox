@@ -1442,7 +1442,8 @@ dialog.lb-dialog {
   width: min(530px, calc(100% - 32px));
   max-height: 85dvh;
   margin: auto;
-  overflow: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 dialog.lb-dialog::backdrop {
   background: var(--lb-backdrop);
@@ -1457,10 +1458,24 @@ dialog.lb-dialog.lb-drawer {
   border: 0;
   border-left: 1px solid var(--border-strong);
 }
-.lb-drawer-inner {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
+/* Keep actions in view when there's room. On very short screens scroll the
+   whole dialog instead of squeezing the fields between the header and footer. */
+@media (min-height: 26rem) {
+  dialog.lb-dialog[open],
+  .lb-dialog > form,
+  .lb-drawer-inner {
+    display: flex;
+    flex-direction: column;
+  }
+  .lb-dialog > form,
+  .lb-drawer-inner {
+    flex: auto;
+    min-height: 0;
+  }
+  .lb-dialog-body {
+    flex: auto;
+    overflow-y: auto;
+  }
 }
 .lb-dialog-head {
   padding: 24px 25px 20px;
@@ -1486,19 +1501,11 @@ dialog.lb-dialog.lb-drawer {
 .lb-dialog-body {
   padding: 23px 25px;
 }
-.lb-drawer .lb-dialog-body,
-.lb-dialog-scroll {
-  overflow-y: auto;
-  flex: 1;
-  max-height: calc(85dvh - 110px);
-}
-.lb-drawer .lb-dialog-body {
-  max-height: none;
-}
 .lb-dialog-footer {
   padding: 15px 25px;
   border-top: 1px solid var(--lb-line);
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 10px;

@@ -338,6 +338,37 @@ func TestTheManifestIsInTheBrowsersScheme(t *testing.T) {
 	}
 }
 
+// Wheel input, unlike scrollIntoView, won't scroll an overflow:hidden container.
+func TestMailboxDialogScrolling(t *testing.T) {
+	p := e2e.Start(t).SignIn(t, "alex@example.com")
+	p.Goto("/")
+	for _, tc := range []struct {
+		width, height int
+		dialog, last  string
+	}{
+		{390, 568, "editAddressDialog", ".lb-helper-box"},
+		{740, 320, "editAddressDialog", "button[type=submit]"},
+		{740, 320, "helpDialog", ".lb-dialog-notice"},
+	} {
+		p.MustSetViewport(tc.width, tc.height, 1, false)
+		p.JS(`id => document.getElementById(id).showModal()`, tc.dialog)
+		p.Mouse.MustMoveTo(float64(tc.width)/2, float64(tc.height)/2).MustScroll(0, 1000)
+		p.Wait("scroll to end of "+tc.dialog, func() bool {
+			return p.JS(`selector => {
+				const dlg = document.querySelector('dialog[open]');
+				const visible = el => {
+					const r = el.getBoundingClientRect();
+					return el.contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 4));
+				};
+				const save = dlg.querySelector('button[type=submit]');
+				return visible(dlg.querySelector(selector)) && (!save || visible(save));
+			}`, tc.last).Bool()
+		})
+		p.Shot(tc.dialog + "-" + tc.last)
+		p.JS(`() => document.querySelector('dialog[open]').close()`)
+	}
+}
+
 // On a narrow phone a row of controls wraps, so a growing field keeps a usable
 // width instead of being squeezed to nothing (the invite's email: "sam@e").
 func TestNarrowRowsWrap(t *testing.T) {

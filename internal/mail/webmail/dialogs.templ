@@ -150,7 +150,7 @@ templ mailDialogs(data pageData) {
 			</div>
 			<button type="button" class="lb-square-button" data-close-dialog="requestDialog" aria-label="Close new senders">×</button>
 		</header>
-		<div class="lb-dialog-body lb-dialog-scroll">
+		<div class="lb-dialog-body">
 			if len(data.Screening) == 0 {
 				<div class="lb-empty-small">All done. No new senders waiting.</div>
 			} else {
