@@ -63,6 +63,7 @@ type Parsed struct {
 	Preview          string
 	SearchBody       string
 	Attachments      []Attachment
+	OversizedFiles   []string // non-inline filenames for explicit forward confirmation
 }
 
 var receivedForRe = regexp.MustCompile(`(?i)\bfor\s+(?:<([^>\s]+@[^>\s]+)>|([^\s;(),]+@[^\s;(),]+))`)
@@ -173,6 +174,8 @@ func Parse(raw []byte) (Parsed, error) {
 							IsInline:    cid != "" || strings.EqualFold(disp, "inline"),
 							Data:        b,
 						})
+					} else if cid == "" && !strings.EqualFold(disp, "inline") {
+						out.OversizedFiles = append(out.OversizedFiles, sanitizeFilename(filename, ct))
 					}
 				}
 			case *gomail.AttachmentHeader:
@@ -188,6 +191,8 @@ func Parse(raw []byte) (Parsed, error) {
 						IsInline:    false,
 						Data:        b,
 					})
+				} else {
+					out.OversizedFiles = append(out.OversizedFiles, sanitizeFilename(filename, ct))
 				}
 			}
 		}
@@ -335,6 +340,14 @@ func decodeHeaderFallback(s string) string {
 		return strings.TrimSpace(out)
 	}
 	return strings.TrimSpace(s)
+}
+
+// QuoteText preserves the actual text part rather than the truncated search document.
+func (p Parsed) QuoteText() string {
+	if p.TextBody != "" {
+		return p.TextBody
+	}
+	return stripHTMLText(p.HTMLBody)
 }
 
 func buildSearchBody(textBody, htmlBody string) string {

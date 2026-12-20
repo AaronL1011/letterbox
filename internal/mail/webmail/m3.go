@@ -24,6 +24,7 @@ type addressButtonMeta struct {
 	RuleID     string
 	AccountID  string
 	Name       string
+	Signature  string
 	SenderName string
 	Email      string
 	MatchKind  string
@@ -197,6 +198,8 @@ func (s *Service) reviewNewSender(w http.ResponseWriter, r *http.Request) {
 		label = "Moved to Reading."
 	case "receipts":
 		label = "Moved to Receipts."
+	case "once":
+		label = "Archived this message only."
 	case "archive":
 		label = "Kept in Archive."
 	}
@@ -292,6 +295,9 @@ func (s *Service) saveAddressFromDrawer(w http.ResponseWriter, r *http.Request) 
 				rule.SendPolicy = addresses.SendViaIdentity
 			}
 		}
+	}
+	if r.PostForm.Has("signature") {
+		rule.Signature = r.PostForm.Get("signature")
 	}
 	saved, err := s.addrs.UpsertRule(r.Context(), rule)
 	if err != nil {
@@ -405,7 +411,7 @@ func buildAddressMetaForMessage(msg storage.CachedMessage, rules []addresses.Rul
 	return addressButtonMeta{
 		AccountID:  msg.AccountID,
 		Name:       title,
-		SenderName: matched.SenderName,
+		SenderName: matched.SenderName, Signature: matched.Signature,
 		Email:      email,
 		MatchKind:  addresses.MatchExact,
 		AreaID:     matched.AreaID,
@@ -440,7 +446,7 @@ func buildAddressMetaForRule(r addresses.Rule, acctByID map[string]accounts.Acco
 		RuleID:     r.ID,
 		AccountID:  r.AccountID,
 		Name:       r.FriendlyName,
-		SenderName: r.SenderName,
+		SenderName: r.SenderName, Signature: r.Signature,
 		Email:      r.Pattern,
 		MatchKind:  r.MatchKind,
 		AreaID:     r.AreaID,

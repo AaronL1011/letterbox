@@ -25,17 +25,19 @@ const DefaultUndoWindow = 7 * time.Second
 
 // SendInput carries the form fields submitted from Compose or Inline Reply.
 type SendInput struct {
-	DraftID       string
-	AccountID     string
-	FromAddress   string
-	ToRaw         string
-	CcRaw         string
-	BccRaw        string
-	Subject       string
-	BodyText      string
-	ReplyToMsgID  string
-	InReplyTo     string
-	ReferencesHdr string
+	ExpectedRevision *int64
+	Editor           storage.Editor
+	DraftID          string
+	AccountID        string
+	FromAddress      string
+	ToRaw            string
+	CcRaw            string
+	BccRaw           string
+	Subject          string
+	BodyText         string
+	ReplyToMsgID     string
+	InReplyTo        string
+	ReferencesHdr    string
 }
 
 // SendableOption describes one authorized sending address or wildcard pattern for the UI.
@@ -303,6 +305,7 @@ func (ids Identities) AuthorizeSender(preferredAccountID, fromAddr string) (acco
 			primary := addresses.Rule{AccountID: a.ID, SendPolicy: addresses.SendViaMailbox, Pattern: a.PrimaryEmail}
 			if ok && rule.MatchKind == addresses.MatchExact {
 				primary.SenderName = rule.SenderName
+				primary.Signature = rule.Signature
 			}
 			return a, primary, nil
 		}
@@ -364,6 +367,30 @@ func (m *Manager) QueueSend(ctx context.Context, ownerID string, in SendInput) (
 		return storage.OutboundOp{}, errors.New("add at least one recipient in To, Cc, or Bcc")
 	}
 
+	var files []File
+	var total int64
+	for _, file := range in.Editor.Files {
+		total += file.SizeBytes
+		if total > mimeparse.MaxRawBytes || file.SizeBytes > mimeparse.MaxAttachmentBytes {
+			return storage.OutboundOp{}, fmt.Errorf("%s exceeds the message limit", file.Filename)
+		}
+		obj, err := m.Store.OpenBlob(ctx, ownerID, file.BlobKey)
+		if err != nil {
+			return storage.OutboundOp{}, fmt.Errorf("cannot open %s; attach it again", file.Filename)
+		}
+		data, err := io.ReadAll(io.LimitReader(obj, mimeparse.MaxAttachmentBytes+1))
+		_ = obj.Close()
+		if err != nil || int64(len(data)) != file.SizeBytes {
+			return storage.OutboundOp{}, fmt.Errorf("cannot read %s; attach it again", file.Filename)
+		}
+		files = append(files, File{file.Filename, file.ContentType, data})
+	}
+	body := in.BodyText
+	for _, block := range []string{in.Editor.Signature, in.Editor.Quote} {
+		if block != "" {
+			body += "\n\n" + block
+		}
+	}
 	msgID := GenerateMessageID(from)
 	rawMIME, err := BuildMIME(OutgoingMessage{
 		MessageID:  msgID,
@@ -375,7 +402,7 @@ func (m *Manager) QueueSend(ctx context.Context, ownerID string, in SendInput) (
 		Subject:    in.Subject,
 		InReplyTo:  in.InReplyTo,
 		References: in.ReferencesHdr,
-		BodyText:   in.BodyText,
+		BodyText:   body, Files: files, Bcc: bccList,
 	})
 	if err != nil {
 		return storage.OutboundOp{}, err
@@ -400,6 +427,7 @@ func (m *Manager) QueueSend(ctx context.Context, ownerID string, in SendInput) (
 	sendAfter := time.Now().UTC().Add(window).Format(time.RFC3339Nano)
 
 	op := storage.OutboundOp{
+		ExpectedRevision: in.ExpectedRevision, Files: in.Editor.Files,
 		ID:              newID("out"),
 		OwnerID:         ownerID,
 		DraftID:         draftID,
@@ -419,7 +447,8 @@ func (m *Manager) QueueSend(ctx context.Context, ownerID string, in SendInput) (
 	}
 	addressesJSON := func(list []string) string { raw, _ := json.Marshal(list); return string(raw) }
 	snapshot, err := json.Marshal(storage.Draft{
-		ID: draftID, OwnerID: ownerID, AccountID: acct.ID, FromAddress: from,
+		Editor: in.Editor,
+		ID:     draftID, OwnerID: ownerID, AccountID: acct.ID, FromAddress: from,
 		ToJSON: addressesJSON(toList), CcJSON: addressesJSON(ccList), BccJSON: addressesJSON(bccList),
 		Subject: in.Subject, BodyText: in.BodyText, ReplyToMsgID: in.ReplyToMsgID,
 		InReplyTo: in.InReplyTo, ReferencesHdr: in.ReferencesHdr,

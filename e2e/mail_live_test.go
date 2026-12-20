@@ -49,7 +49,10 @@ func TestLiveMailPreservesReaderAndReply(t *testing.T) {
 			document.querySelector('#count-inbox').innerText === '2' &&
 			document.querySelector('.lb-reader-position').innerText === '2 of 2'`).Bool()
 	})
-	p.Goto("/?m=opened&reply=1")
+	p.Click("#replyButton")
+	p.Wait("reply opens without replacing reader", func() bool {
+		return p.JS(`() => !!document.querySelector('#replyBox') && window.openLetter===document.querySelector('#reader iframe')`).Bool()
+	})
 	p.MustElement("#replyText").MustInput("work in progress")
 	add("new", "17", "screening")
 	p.Wait("new sender banner", func() bool { return p.JS(`() => !!document.querySelector('#reviewSenders')`).Bool() })

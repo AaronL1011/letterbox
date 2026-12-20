@@ -48,6 +48,8 @@ func TestDeliveryUpgrade(t *testing.T) {
 		}
 	}
 	seed("durable", "durable.db", "0005", `
+		INSERT INTO drafts(id,owner_id,reply_to_msg_id,to_json,body_text,revision,updated_at)
+		VALUES ('old','owner','keep','["a@example.org"]','original text',7,'');
 		INSERT INTO outbound_operations(id,owner_id,account_id,from_address,rfc_message_id,mime_blob_key,status,send_after,created_at,updated_at)
 		VALUES ('queued','owner','a','a@example.org','rfc','blob','queued','2020-01-01T00:00:00Z','','');
 		INSERT INTO remote_mutations(id,owner_id,account_id,local_msg_id,op,created_at,updated_at) VALUES
@@ -61,6 +63,10 @@ func TestDeliveryUpgrade(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = st.Close() }()
+	d, err := st.GetDraft(ctx, "owner", "old")
+	if err != nil || d.ReplyToMsgID != "keep" || d.ToJSON != `["a@example.org"]` || d.BodyText != "original text" || d.Revision != 7 || d.Editor.Mode != "" {
+		t.Fatalf("legacy draft: %+v %v", d, err)
+	}
 	op, err := st.GetOutbound(ctx, "owner", "queued")
 	if err != nil || op.Status != "queued" || op.DraftSnapshot != "" || op.MimeBlobKey != "blob" {
 		t.Fatalf("legacy queued message: %+v %v", op, err)

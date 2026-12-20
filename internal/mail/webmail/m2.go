@@ -21,6 +21,13 @@ import (
 )
 
 type composeFormState struct {
+	Editor            storage.Editor
+	Revision          int64
+	CanReplyAll       bool
+	CanWrite          bool
+	Inline            bool
+	Conflict          bool
+	NewerDraftURL     string
 	DraftID           string
 	AccountID         string
 	FromAddress       string
@@ -82,6 +89,10 @@ func (s *Service) senderPreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	label := ids.Label(r.PostFormValue("account_id"), r.PostFormValue("from_address"))
+	if httpx.IsHTMX(r) {
+		httpx.Render(w, r, 200, identityPreview(label, signature(ids, r.PostFormValue("account_id"), r.PostFormValue("from_address"))))
+		return
+	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	_, _ = w.Write([]byte(label))
 }
@@ -134,22 +145,13 @@ func (s *Service) buildReplyForm(ctx context.Context, ownerID string, msg storag
 		break
 	}
 
-	// Overlay any existing durable reply draft for this message so reloads/navigation lose nothing.
-	if d, found, err := s.store.GetReplyDraft(ctx, ownerID, msg.LocalMsgID); err == nil && found {
-		form.DraftID = d.ID
-		if d.FromAddress != "" {
-			form.FromAddress = d.FromAddress
-		}
-		if to := joinAddrJSON(d.ToJSON); to != "" {
-			form.ToRaw = to
-		}
-		form.CcRaw = joinAddrJSON(d.CcJSON)
-		form.BccRaw = joinAddrJSON(d.BccJSON)
-		if d.Subject != "" {
-			form.Subject = d.Subject
-		}
-		form.BodyText = d.BodyText
-	}
+	form.DraftID = newDraftID()
+	form.Editor.Mode = "reply"
+	form.Editor.Source = msg.LocalMsgID
+	form.ToRaw, _, form.CanReplyAll = replyRecipients(msg, ids, false)
+	_, _, sendErr := ids.AuthorizeSender(msg.AccountID, msg.DeliveredTo)
+	form.CanWrite = sendErr == nil
+	form.Editor.Signature = signature(ids, form.AccountID, form.FromAddress)
 
 	form.FromLabel = ids.Label(form.AccountID, form.FromAddress)
 	if form.FromLabel == "" {
@@ -169,33 +171,10 @@ func (s *Service) composePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	form := composeFormState{}
-	if len(ids.Accounts) > 0 {
-		form.FromAddress = ids.Accounts[0].PrimaryEmail
-		form.AccountID = ids.Accounts[0].ID
-	}
-
-	if draftID := strings.TrimSpace(r.URL.Query().Get("draft")); draftID != "" {
-		if d, dErr := s.store.GetDraft(ctx, ownerID, draftID); dErr == nil {
-			form.DraftID = d.ID
-			form.AccountID = d.AccountID
-			if d.FromAddress != "" {
-				form.FromAddress = d.FromAddress
-			}
-			form.ToRaw = joinAddrJSON(d.ToJSON)
-			form.CcRaw = joinAddrJSON(d.CcJSON)
-			form.BccRaw = joinAddrJSON(d.BccJSON)
-			form.Subject = d.Subject
-			form.BodyText = d.BodyText
-			form.ReplyToMsgID = d.ReplyToMsgID
-			form.NeedsConfirmation = s.replyNeedsConfirmation(ctx, ownerID, d.ReplyToMsgID)
-			form.InReplyTo = d.InReplyTo
-			form.ReferencesHdr = d.ReferencesHdr
-		}
-	} else if replyID := strings.TrimSpace(r.URL.Query().Get("reply")); replyID != "" {
-		if msg, mErr := s.store.GetMessage(ctx, ownerID, replyID); mErr == nil {
-			form = s.buildReplyForm(ctx, ownerID, msg, ids)
-		}
+	form, err := s.openEditor(ctx, ownerID, r.URL.Query(), ids)
+	if err != nil {
+		http.Error(w, "Could not open this draft or original message.", http.StatusNotFound)
+		return
 	}
 
 	form.FromLabel = ids.Label(form.AccountID, form.FromAddress)
@@ -211,43 +190,54 @@ func (s *Service) composePage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) saveDraft(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "invalid form", http.StatusBadRequest)
-		return
-	}
 	ctx := r.Context()
 	p, _ := identity.From(ctx)
 	ownerID := p.Actor
-
-	draftID := strings.TrimSpace(r.FormValue("draft_id"))
+	editor, revision, parseErr := s.parseEditor(w, r, ownerID)
+	draftID := strings.TrimSpace(r.PostForm.Get("draft_id"))
 	if draftID == "" {
 		draftID = newDraftID()
 	}
 
-	toList, _ := sender.ParseAddressList(r.FormValue("to"))
-	ccList, _ := sender.ParseAddressList(r.FormValue("cc"))
-	bccList, _ := sender.ParseAddressList(r.FormValue("bcc"))
+	if r.PostForm.Get("copy") == "1" {
+		draftID = newDraftID()
+		revision = nil
+	}
+	toList, _ := sender.ParseAddressList(editor.To)
+	ccList, _ := sender.ParseAddressList(editor.Cc)
+	bccList, _ := sender.ParseAddressList(editor.Bcc)
 
 	d := storage.Draft{
+		Editor:        editor,
 		ID:            draftID,
 		OwnerID:       ownerID,
 		AccountID:     strings.TrimSpace(r.FormValue("account_id")),
-		FromAddress:   strings.ToLower(strings.TrimSpace(r.FormValue("from_address"))),
+		FromAddress:   r.PostForm.Get("from_address"),
 		ToJSON:        marshalStrings(toList),
 		CcJSON:        marshalStrings(ccList),
 		BccJSON:       marshalStrings(bccList),
-		Subject:       strings.TrimSpace(r.FormValue("subject")),
+		Subject:       r.PostForm.Get("subject"),
 		BodyText:      r.FormValue("body_text"),
 		ReplyToMsgID:  strings.TrimSpace(r.FormValue("reply_to_msg_id")),
 		InReplyTo:     strings.TrimSpace(r.FormValue("in_reply_to")),
 		ReferencesHdr: strings.TrimSpace(r.FormValue("references_hdr")),
 	}
-	if err := s.store.SaveDraft(ctx, d); err != nil {
-		http.Error(w, "save draft failed", http.StatusInternalServerError)
+	if revision != nil {
+		d.Revision = *revision
+	}
+	if parseErr == nil {
+		parseErr = s.store.SaveDraft(ctx, d)
+	}
+	if parseErr != nil {
+		s.editorError(w, r, d, parseErr)
 		return
 	}
-	if rev, err := s.store.BumpOwnerRevision(ctx, ownerID); err == nil && s.broker != nil {
-		_ = s.broker.Publish(live.Signal{OwnerID: ownerID, Revision: rev})
+	if d.Revision == 0 || !httpx.IsHTMX(r) || r.PostForm.Get("publish") == "1" {
+		s.publishEdit(ctx, ownerID)
+	}
+	if httpx.IsHTMX(r) {
+		httpx.Render(w, r, 200, savedStatus(d.ID, d.Revision+1))
+		return
 	}
 
 	if ret := safeReturnPath(r.FormValue("return_url")); ret != "" {
@@ -262,13 +252,22 @@ func (s *Service) deleteDraft(w http.ResponseWriter, r *http.Request) {
 	p, _ := identity.From(ctx)
 	ownerID := p.Actor
 	id := strings.TrimSpace(r.PathValue("id"))
-	if id != "" {
-		_ = s.store.DeleteDraft(ctx, ownerID, id)
-		if rev, err := s.store.BumpOwnerRevision(ctx, ownerID); err == nil && s.broker != nil {
-			_ = s.broker.Publish(live.Signal{OwnerID: ownerID, Revision: rev})
-		}
+	_, revision, err := s.parseEditor(w, r, ownerID)
+	if err == nil {
+		err = s.store.DiscardDraft(ctx, ownerID, id, revision)
 	}
-	http.Redirect(w, r, "/?view=drafts&notice="+url.QueryEscape("Draft discarded."), http.StatusSeeOther)
+	if err != nil {
+		s.editorError(w, r, postedDraft(r, id), err)
+		return
+	}
+	s.publishEdit(ctx, ownerID)
+	s.finishEditor(w, r, ownerID)
+}
+
+func (s *Service) publishEdit(ctx context.Context, ownerID string) {
+	if rev, err := s.store.BumpOwnerRevision(ctx, ownerID); err == nil && s.broker != nil {
+		_ = s.broker.Publish(live.Signal{OwnerID: ownerID, Revision: rev})
+	}
 }
 
 // Re-check on submission as well as in the editor: a rule can change while
@@ -286,15 +285,12 @@ func (s *Service) replyNeedsConfirmation(ctx context.Context, ownerID, parent st
 }
 
 func (s *Service) sendMail(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "invalid form", http.StatusBadRequest)
-		return
-	}
 	ctx := r.Context()
 	p, _ := identity.From(ctx)
 	ownerID := p.Actor
-
+	editor, revision, err := s.parseEditor(w, r, ownerID)
 	in := sender.SendInput{
+		Editor: editor, ExpectedRevision: revision,
 		DraftID:       strings.TrimSpace(r.FormValue("draft_id")),
 		AccountID:     strings.TrimSpace(r.FormValue("account_id")),
 		FromAddress:   strings.TrimSpace(r.FormValue("from_address")),
@@ -308,47 +304,24 @@ func (s *Service) sendMail(w http.ResponseWriter, r *http.Request) {
 		ReferencesHdr: strings.TrimSpace(r.FormValue("references_hdr")),
 	}
 	confirm := s.replyNeedsConfirmation(ctx, ownerID, in.ReplyToMsgID)
-	var err error
-	if confirm && r.PostFormValue("confirm_from") != "1" {
-		err = errors.New("confirm the From address before sending this reply")
-	} else {
-		_, err = s.sendMgr.QueueSend(ctx, ownerID, in)
+	if err == nil {
+		switch {
+		case editor.Omitted != "" && r.PostFormValue("accept_omitted") != "1":
+			err = errors.New("confirm forwarding without the oversized files")
+		case confirm && r.PostFormValue("confirm_from") != "1":
+			err = errors.New("confirm the From address before sending this reply")
+		default:
+			_, err = s.sendMgr.QueueSend(ctx, ownerID, in)
+		}
 	}
 	if err != nil {
-		// Re-render compose with exact validation/authorization error so nothing typed is lost!
-		ids, _ := s.sendMgr.Identities(ctx, ownerID)
-		opts := ids.Options(in.AccountID)
-		httpx.Render(w, r, http.StatusUnprocessableEntity, composePageView(composePageData{
-			Form: composeFormState{
-				NeedsConfirmation: confirm,
-				DraftID:           in.DraftID,
-				AccountID:         in.AccountID,
-				FromAddress:       in.FromAddress,
-				FromLabel:         ids.Label(in.AccountID, in.FromAddress),
-				ToRaw:             in.ToRaw,
-				CcRaw:             in.CcRaw,
-				BccRaw:            in.BccRaw,
-				Subject:           in.Subject,
-				BodyText:          in.BodyText,
-				ReplyToMsgID:      in.ReplyToMsgID,
-				InReplyTo:         in.InReplyTo,
-				ReferencesHdr:     in.ReferencesHdr,
-				ReturnURL:         safeReturnPath(r.FormValue("return_url")),
-			},
-			SendOptions: opts,
-			ErrorMsg:    err.Error(),
-			HasAccounts: len(opts) > 0,
-		}, s.unfilteredMark(r)))
+		d := postedDraft(r, in.DraftID)
+		d.Editor = editor
+		s.editorError(w, r, d, err)
 		return
 	}
 
-	dest := safeReturnPath(r.FormValue("return_url"))
-	if dest == "" {
-		dest = "/"
-	}
-	// Strip reply=1 after queueing a reply so the reader cleanly shows the undo-send banner.
-	dest = stripQueryParam(dest, "reply")
-	http.Redirect(w, r, dest, http.StatusSeeOther)
+	s.finishEditor(w, r, ownerID)
 }
 
 func (s *Service) cancelOutbound(w http.ResponseWriter, r *http.Request) {
@@ -366,7 +339,11 @@ func (s *Service) cancelOutbound(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/?notice="+url.QueryEscape("Message was already submitted."), http.StatusSeeOther)
 		return
 	}
-	http.Redirect(w, r, "/compose?draft="+url.QueryEscape(draft.ID)+"&notice="+url.QueryEscape("Send undone — your draft is restored."), http.StatusSeeOther)
+	dest := "/compose?draft=" + url.QueryEscape(draft.ID) + "&notice=" + url.QueryEscape("Send undone — your draft is restored.")
+	if ret := safeReturnPath(r.PostFormValue("return_url")); ret != "" {
+		dest = appendQuery(dest, "return_url", ret)
+	}
+	http.Redirect(w, r, dest, http.StatusSeeOther)
 }
 
 func (s *Service) dismissOutbound(w http.ResponseWriter, r *http.Request) {
@@ -539,7 +516,7 @@ func newDraftID() string {
 // safeReturnPath ensures redirects stay strictly on relative same-origin paths.
 func safeReturnPath(raw string) string {
 	raw = strings.TrimSpace(raw)
-	if raw == "" || !strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "//") {
+	if raw == "" || !strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "//") || strings.ContainsAny(raw, "\\\r\n\t") {
 		return ""
 	}
 	return raw

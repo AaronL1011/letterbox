@@ -1,15 +1,17 @@
 # Letterbox — implementation roadmap
 
-Remaining work after [v1](PLAN.md). M5 completes mail composition and sending. M6 changes how the editor and mailbox work together. M7–M9 cover retrieval, address management and scale.
+Development after [v1](PLAN.md). M5 completed plain-text composition and sending. M6 changes how the editor and mailbox work together. M7–M9 cover retrieval, address management and scale.
 
 ## M5 — Complete compose, reply and forward
 
-- [ ] **Autosave while typing.** Give new messages and inline replies a stable draft ID. Debounce saves, preserve partially typed recipients and show Saving / Saved / Retry. Check draft revisions so a stale tab cannot overwrite a newer edit or resurrect a sent draft.
-- [ ] **Attach files.** Support a file picker, drag-and-drop and clipboard images. Show filename, size, upload progress, remove and retry. Check total encoded message size before sending. Keep draft files through reload, Undo and failed sends; release unused blobs on discard.
-- [ ] **Reply and Reply all.** Honour `Reply-To`, show the actual recipients and make To/Cc/Bcc editable inline. Deduplicate recipients and exclude the owner’s participating addresses from Reply all. Suggest recipients from past correspondence; support Bcc-only sends.
-- [ ] **Quote and forward.** Put an editable, collapsible quote below the reply. Forward with an editable subject, original headers and removable copies of the original attachments. Don’t attach the originals to normal replies.
-- [ ] **Choose From by context.** Add a default sending address to each Area and a signature to each identity. Offer **Write from this address** on a received message without inheriting its recipients or thread. Switching From replaces only the untouched signature, never the user’s text.
-- [ ] **Fix two mailbox behaviours.** Make **Not now** dismiss once without saving a sender rule. Show stalled accounts in the mailbox and let the owner reconnect without deleting local state.
+[Detailed M5 scope: editor layout, delivery order, htmx interactions and acceptance tests](docs/m5.md)
+
+- [x] **Autosave while typing.** Give new messages and inline replies a stable draft ID. Debounce saves, preserve partially typed recipients and show Saving / Saved / Retry. Check draft revisions so a stale tab cannot overwrite a newer edit or resurrect a sent draft.
+- [x] **Attach files.** Support a file picker, drag-and-drop and clipboard images. Show filename, size, upload progress, remove and retry. Check total encoded message size before sending. Keep draft files through reload, Undo and failed sends; release unused blobs on discard.
+- [x] **Reply and Reply all.** Honour `Reply-To`, show the actual recipients and make To/Cc/Bcc editable inline. Deduplicate recipients and exclude the owner’s participating addresses from Reply all. Suggest recipients from past correspondence; support Bcc-only sends.
+- [x] **Quote and forward.** Put an editable, collapsible quote below the reply. Forward with an editable subject, original headers and removable copies of the original attachments. Don’t attach the originals to normal replies.
+- [x] **Choose From by context.** Add a default sending address to each Area and a signature to each identity. Offer **Write from this address** on a received message without inheriting its recipients or thread. Switching From replaces only the untouched signature, never the user’s text.
+- [x] **Fix two mailbox behaviours.** Make **Not now** dismiss once without saving a sender rule. Show stalled accounts in the mailbox and let the owner reconnect without deleting local state.
 
 **Implementation:** Share draft fields and validation between `internal/mail/webmail/compose.templ` and `m2.go`. Extend draft storage and outbound snapshots with attachment references. Build `multipart/mixed` in `internal/mail/sender/mime.go`.
 

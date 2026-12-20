@@ -47,6 +47,13 @@ templ setupPage(data setupPageData, mark markState) {
 								<li class="lb-setup-item">
 									<div>
 										<strong>{ a.PrimaryEmail }</strong>
+										<details id={ "reconnect-" + a.ID } open?={ a.Status=="error" }>
+											<summary>Reconnect</summary>
+											<form class="lb-inline-form" method="post" action={ templ.SafeURL("/setup/accounts/" + a.ID + "/reconnect") }>
+												<label>New password or app password<input type="password" name="password" autocomplete="current-password" required/></label>
+												<button class="lb-btn-secondary" type="submit">Test and reconnect</button>
+											</form>
+										</details>
 										<div class="lb-item-meta">
 											<span>{ a.IMAPHost }</span>
 											if a.ProviderHint != "" {
@@ -176,11 +183,22 @@ templ setupPage(data setupPageData, mark markState) {
 				<section class="lb-setup-card" aria-labelledby="areas-heading">
 					<h2 id="areas-heading">Areas</h2>
 					<p class="lb-setup-sub">Areas group mail across any combination of mailboxes and domains.</p>
-					<div class="lb-area-chips">
-						for _, a := range data.Areas {
-							<span class="lb-area-chip">{ a.Name }</span>
-						}
-					</div>
+					for _, a := range data.Areas {
+						<form class="lb-inline-form" method="post" action={ templ.SafeURL("/setup/areas/" + a.ID + "/from") }>
+							<label>
+								<span>{ a.Name } · Send from</span>
+								<select name="rule_id">
+									<option value="">No default</option>
+									for _,rule:=range data.Rules {
+										if rule.CanSend() && rule.MatchKind==addresses.MatchExact {
+											<option value={ rule.ID } selected?={ rule.ID==a.DefaultSendAddressID }>{ rule.Pattern }</option>
+										}
+									}
+								</select>
+							</label>
+							<button class="lb-btn-secondary" type="submit">Save</button>
+						</form>
+					}
 					<form class="lb-inline-form" method="post" action="/setup/areas">
 						<label class="lb-sr-only" for="newAreaName">New area name</label>
 						<input id="newAreaName" name="name" type="text" placeholder="Add an area (e.g. Side projects, Family)" required/>

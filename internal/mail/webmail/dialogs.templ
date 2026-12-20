@@ -120,6 +120,8 @@ templ mailDialogs(data pageData) {
 					<input name="sender_name" id="addrSenderName" maxlength="100" autocomplete="off" placeholder={ senderPlaceholder(data.DefaultSenderName) }/>
 					<small>Shown to recipients. Leave blank to use your <a class="lb-inline-link" href="/account#sender-name">account default</a>.</small>
 				</label>
+				<label class="lb-field"><span class="lb-field-label">Signature (plain text)</span><textarea name="signature" id="addrSignature" rows="3" maxlength="4096"></textarea></label>
+				<a class="lb-inline-link" id="writeFromAddress" hidden>Write from this address</a>
 				<div class="lb-checkbox-stack">
 					<label class="lb-checkbox-row">
 						<input name="can_send" id="addrCanSend" type="checkbox" value="1"/>
@@ -279,6 +281,7 @@ templ addressDrawerItem(r addresses.Rule, data pageData) {
 		data-addr-account={ meta.AccountID }
 		data-addr-name={ meta.Name }
 		data-addr-sender-name={ meta.SenderName }
+		data-addr-signature={ meta.Signature }
 		data-addr-email={ meta.Email }
 		data-addr-kind={ meta.MatchKind }
 		data-addr-area={ meta.AreaID }
@@ -323,6 +326,7 @@ templ screeningCard(q storage.CachedMessage, data pageData) {
 				data-addr-account={ meta.AccountID }
 				data-addr-name={ meta.Name }
 				data-addr-sender-name={ meta.SenderName }
+				data-addr-signature={ meta.Signature }
 				data-addr-email={ meta.Email }
 				data-addr-kind={ meta.MatchKind }
 				data-addr-area={ meta.AreaID }
@@ -353,7 +357,7 @@ templ screeningCard(q storage.CachedMessage, data pageData) {
 				<button type="submit" class="lb-secondary">Keep in Reading</button>
 			</form>
 			<form method="post" action={ "/mail/screening/" + url.PathEscape(q.LocalMsgID) }>
-				<input type="hidden" name="dest" value="archive"/>
+				<input type="hidden" name="dest" value="once"/>
 				<input type="hidden" name="return_view" value={ data.View }/>
 				<input type="hidden" name="return_area" value={ data.Area }/>
 				<button type="submit" class="lb-text-button">Not now</button>
@@ -368,6 +372,6 @@ templ screeningCard(q storage.CachedMessage, data pageData) {
 				</form>
 			}
 		</div>
-		<p class="lb-request-scope">Just this sender, at this address. Other addresses aren’t affected.</p>
+		<p class="lb-request-scope">Inbox and Reading apply to future mail from this sender at this address. Not now archives only this message.</p>
 	</article>
 }

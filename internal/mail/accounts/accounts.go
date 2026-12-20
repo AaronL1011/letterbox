@@ -241,6 +241,41 @@ func (s *Store) Get(ctx context.Context, ownerID, id string) (Account, error) {
 	return a, err
 }
 
+// Reconnect tests both protocols before rotating the credential in place.
+func (s *Store) Reconnect(ctx context.Context, owner, id, password string, tester Tester) (Account, error) {
+	a, err := s.Get(ctx, owner, id)
+	if err != nil {
+		return a, err
+	}
+	if password == "" {
+		return a, errors.New("missing password")
+	}
+	probe, err := tester.Test(ctx, a, password)
+	if err != nil {
+		return a, err
+	}
+	ref, err := s.db.Secrets.Put(ctx, owner, "account_password", a.PrimaryEmail, []byte(password))
+	if err != nil {
+		return a, err
+	}
+	err = s.db.Durable.Write(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `UPDATE accounts SET secret_ref=?,status='active',last_error='',supports_idle=?,supports_move=?,updated_at=? WHERE owner_id=? AND id=? AND secret_ref=?`, ref, boolInt(probe.SupportsIDLE), boolInt(probe.SupportsMOVE), time.Now().UTC().Format(time.RFC3339Nano), owner, id, a.SecretRef)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n != 1 {
+			return errors.New("mailbox changed")
+		}
+		return nil
+	})
+	if err != nil {
+		_ = s.db.Secrets.Delete(ctx, owner, ref)
+		return a, err
+	}
+	_ = s.db.Secrets.Delete(ctx, owner, a.SecretRef)
+	return s.Get(ctx, owner, id)
+}
+
 func (s *Store) Password(ctx context.Context, ownerID, secretRef string) (string, error) {
 	raw, err := s.db.Secrets.Get(ctx, ownerID, secretRef)
 	if err != nil {

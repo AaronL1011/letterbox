@@ -19,10 +19,20 @@ func restoreSnapshot(ctx context.Context, tx *sql.Tx, op OutboundOp) error {
 		return err
 	}
 	d.ID, d.OwnerID = op.DraftID, op.OwnerID
+	// Restore at a new revision, invalidating every tab open before Send.
+	var previous int64
+	err := tx.QueryRowContext(ctx, `DELETE FROM closed_drafts WHERE owner_id=? AND id=? RETURNING revision`, d.OwnerID, d.ID).Scan(&previous)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	d.Revision = 0
 	if err := saveDraftTx(ctx, tx, d); err != nil {
 		return err
 	}
-	_, err := tx.ExecContext(ctx, `UPDATE outbound_operations SET draft_snapshot = '' WHERE id = ?`, op.ID)
+	if _, err = tx.ExecContext(ctx, `UPDATE drafts SET revision=? WHERE owner_id=? AND id=?`, previous+2, d.OwnerID, d.ID); err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE outbound_operations SET draft_snapshot = '' WHERE id = ?`, op.ID)
 	return err
 }
 

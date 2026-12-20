@@ -25,7 +25,7 @@ templ mailShell(data pageData) {
 						<span>Connect a mailbox</span>
 					</a>
 				} else {
-					<a class="lb-write-button" href="/compose">
+					<a class="lb-write-button" href={ templ.SafeURL(composeURL(data, "", "")) }>
 						@navIcon("pencil")
 						<span>Write a message</span>
 					</a>
@@ -112,8 +112,9 @@ templ mailShell(data pageData) {
 						</button>
 					</div>
 				</header>
+				<div id="connectionSlot">@connectionNotice(data)</div>
 				<div id="outboundBarSlot">
-					@outboundBar(data.OutboundOps, mailURL(data.View, data.Area, data.Query, ""))
+					@outboundBar(data.OutboundOps, mailboxReturnURL(data))
 				</div>
 				if data.ErrorMsg != "" {
 					<div class="lb-flash lb-flash-err" role="alert">{ data.ErrorMsg }</div>
@@ -181,17 +182,19 @@ templ messageList(data pageData) {
 	if data.View == "drafts" && data.Query == "" {
 		if len(data.Drafts) == 0 {
 			<div class="lb-empty-small">
-				No saved drafts. <a class="lb-inline-link" href="/compose">Write a message</a>.
+				No saved drafts. <a class="lb-inline-link" href={ templ.SafeURL(composeURL(data, "", "")) }>Write a message</a>.
 			</div>
 		} else {
 			for _, d := range data.Drafts {
 				<a
 					class="lb-mail-row"
-					href={ templ.SafeURL("/compose?draft=" + url.QueryEscape(d.ID)) }
+					href={ templ.SafeURL(composeURL(data, "draft", d.ID)) }
 				>
 					<span class="lb-row-top">
 						<span class="lb-row-sender">
-							if to := joinAddrJSON(d.ToJSON); to != "" {
+							if d.Editor.To != "" {
+								To: { d.Editor.To }
+							} else if to := joinAddrJSON(d.ToJSON); to != "" {
 								To: { to }
 							} else {
 								(No recipient)
@@ -357,6 +360,10 @@ templ messageReader(data pageData) {
 								data-addr-account={ addrMeta.AccountID }
 								data-addr-name={ addrMeta.Name }
 								data-addr-sender-name={ addrMeta.SenderName }
+								data-addr-signature={ addrMeta.Signature }
+								if data.Reply!=nil && data.Reply.CanWrite {
+									data-write-from={ composeURL(data, "from_message", data.Selected.LocalMsgID) }
+								}
 								data-addr-email={ addrMeta.Email }
 								data-addr-kind={ addrMeta.MatchKind }
 								data-addr-area={ addrMeta.AreaID }
@@ -394,6 +401,10 @@ templ messageReader(data pageData) {
 									data-addr-account={ addrMeta.AccountID }
 									data-addr-name={ addrMeta.Name }
 									data-addr-sender-name={ addrMeta.SenderName }
+									data-addr-signature={ addrMeta.Signature }
+									if data.Reply!=nil && data.Reply.CanWrite {
+										data-write-from={ composeURL(data, "from_message", data.Selected.LocalMsgID) }
+									}
 									data-addr-email={ addrMeta.Email }
 									data-addr-kind={ addrMeta.MatchKind }
 									data-addr-area={ addrMeta.AreaID }
@@ -447,31 +458,44 @@ templ messageReader(data pageData) {
 						}
 					</div>
 				}
-				if !data.Selected.IsSent && data.Reply != nil {
+				<div id="replySlot" aria-live="off">
 					if data.ShowReply {
-						@inlineReplyBox(*data.Reply, data.SendOptions, replyURL(data.View, data.Area, data.Query, data.Selected.LocalMsgID))
-					} else {
-						<div class="lb-reply-start">
-							<a
-								class="lb-primary"
-								id="replyButton"
-								href={ templ.SafeURL(replyURL(data.View, data.Area, data.Query, data.Selected.LocalMsgID) + "#replyBox") }
-							>
-								@navIcon("reply")
-								<span>Reply</span>
-							</a>
-							<div class="lb-reply-context">
-								if data.Reply.Ambiguous {
-									Receiving address unclear · confirm your From address before sending
-								} else if data.Reply.IdentityMatched {
-									You’ll reply from<strong>{ data.Reply.FromLabel }</strong>
-								} else {
-									Receive-only alias · replies use<strong>{ data.Reply.FromLabel }</strong>
-								}
-							</div>
+						@editor(*data.Reply, data.SendOptions)
+					}
+				</div>
+				<div class="lb-reply-start">
+					if !data.Selected.IsSent && data.Reply != nil {
+						{{ replyLink := replyURL(data.View, data.Area, data.Query, data.Selected.LocalMsgID) }}
+						<a
+							class="lb-primary"
+							id="replyButton"
+							href={ templ.SafeURL(replyLink + "#replyBox") }
+							hx-get={ replyLink }
+							hx-target="#replySlot"
+							hx-swap="innerHTML"
+							hx-sync="closest .lb-reply-start:drop"
+						>
+							@navIcon("reply")
+							<span>Reply</span>
+						</a>
+						if data.Reply.CanReplyAll {
+							{{ allLink := appendQuery(replyLink, "reply", "all") }}
+							<a id="replyAllButton" class="lb-text-button" href={ templ.SafeURL(allLink + "#replyBox") } hx-get={ allLink } hx-target="#replySlot" hx-swap="innerHTML" hx-sync="closest .lb-reply-start:drop">Reply all</a>
+						}
+					}
+					<a class="lb-text-button" href={ templ.SafeURL(composeURL(data, "forward", data.Selected.LocalMsgID)) }>Forward</a>
+					if data.Reply!=nil {
+						<div class="lb-reply-context">
+							if data.Reply.Ambiguous {
+								Receiving address unclear · confirm your From address before sending
+							} else if data.Reply.IdentityMatched {
+								You’ll reply from<strong>{ data.Reply.FromLabel }</strong>
+							} else {
+								Receive-only alias · replies use<strong>{ data.Reply.FromLabel }</strong>
+							}
 						</div>
 					}
-				}
+				</div>
 				<div class="lb-privacy-note">
 					@navIcon("lock")
 					if data.Selected.BlockedRemoteImages > 0 && !data.SelectedAllowImages {
@@ -571,13 +595,38 @@ templ listRefresh(data pageData, replaceReader bool) {
 		<hx-partial hx-target={ "#count-" + v.Key } hx-swap="outerHTML">@navCount(v.Key, data.ViewCounts[v.Key])</hx-partial>
 	}
 	<hx-partial hx-target="#screeningCards" hx-swap="innerHTML">@screeningCards(data)</hx-partial>
-	<hx-partial hx-target="#outboundBarSlot" hx-swap="innerHTML">@outboundBar(data.OutboundOps, mailURL(data.View, data.Area, data.Query, ""))</hx-partial>
+	<hx-partial hx-target="#outboundBarSlot" hx-swap="innerHTML">@outboundBar(data.OutboundOps, mailboxReturnURL(data))</hx-partial>
+	<hx-partial hx-target="#connectionSlot" hx-swap="innerHTML">@connectionNotice(data)</hx-partial>
 	if replaceReader {
-		<hx-partial hx-target="#reader" hx-swap="innerHTML">@messageReader(data)</hx-partial>
+		<hx-partial hx-target="#reader:not(:has(#replyBox))" hx-swap="innerHTML">@messageReader(data)</hx-partial>
 		<hx-partial hx-target="#laterChoices" hx-swap="innerHTML">@laterChoices(data)</hx-partial>
 	} else if data.Selected != nil {
 		<hx-partial hx-target=".lb-reader-position" hx-swap="textContent">{ fmt.Sprintf("%d of %d", data.SelectedIndex+1, len(data.Messages)) }</hx-partial>
 	}
+}
+
+templ connectionNotice(data pageData) {
+	for _,account:=range data.Accounts {
+		if account.Status=="error" {
+			<div class="lb-flash" role="status">Sync paused for { account.PrimaryEmail }. <a class="lb-inline-link" href={ templ.SafeURL("/setup#reconnect-" + account.ID) }>Reconnect</a></div>
+		}
+	}
+}
+
+func mailboxReturnURL(data pageData) string {
+	selected := ""
+	if data.Selected != nil && data.MobileReading {
+		selected = data.Selected.LocalMsgID
+	}
+	return mailURL(data.View, data.Area, data.Query, selected)
+}
+
+func composeURL(data pageData, key, id string) string {
+	q := url.Values{"area": {data.Area}, "return_url": {mailboxReturnURL(data)}}
+	if key != "" {
+		q.Set(key, id)
+	}
+	return "/compose?" + q.Encode()
 }
 
 func boolPageAttr(b bool) string {

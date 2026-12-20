@@ -6,12 +6,16 @@ package sender
 import (
 	"bytes"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/aaronl1011/letterbox/internal/mail/mimeparse"
 	"mime"
+	"mime/multipart"
 	"mime/quotedprintable"
 	"net/mail"
+	"net/textproto"
 	"strings"
 	"time"
 )
@@ -28,6 +32,13 @@ type OutgoingMessage struct {
 	InReplyTo  string
 	References string
 	BodyText   string
+	Bcc        []string // envelope only
+	Files      []File
+}
+
+type File struct {
+	Name, Type string
+	Data       []byte
 }
 
 // ParseAddressList parses a comma- or semicolon-separated address header into normalized
@@ -83,7 +94,7 @@ func BuildMIME(msg OutgoingMessage) ([]byte, error) {
 	if from == "" || !strings.Contains(from, "@") {
 		return nil, errors.New("sender: missing valid From address")
 	}
-	if len(msg.To) == 0 && len(msg.Cc) == 0 {
+	if len(msg.To) == 0 && len(msg.Cc) == 0 && len(msg.Bcc) == 0 {
 		return nil, errors.New("sender: at least one recipient is required")
 	}
 	date := msg.Date
@@ -121,8 +132,15 @@ func BuildMIME(msg OutgoingMessage) ([]byte, error) {
 		writeHeader("References", refs)
 	}
 	writeHeader("MIME-Version", "1.0")
-	writeHeader("Content-Type", `text/plain; charset="utf-8"`)
-	writeHeader("Content-Transfer-Encoding", "quoted-printable")
+	var mixed *multipart.Writer
+	const plain = `text/plain; charset="utf-8"`
+	if len(msg.Files) > 0 {
+		mixed = multipart.NewWriter(&buf)
+		writeHeader("Content-Type", mime.FormatMediaType("multipart/mixed", map[string]string{"boundary": mixed.Boundary()}))
+	} else {
+		writeHeader("Content-Type", plain)
+		writeHeader("Content-Transfer-Encoding", "quoted-printable")
+	}
 	buf.WriteString("\r\n")
 
 	// Normalize body line endings to CRLF before quoted-printable encoding.
@@ -130,15 +148,52 @@ func BuildMIME(msg OutgoingMessage) ([]byte, error) {
 	body = strings.ReplaceAll(body, "\r", "\n")
 	body = strings.ReplaceAll(body, "\n", "\r\n")
 
-	qp := quotedprintable.NewWriter(&buf)
+	var bodyPart bytes.Buffer
+	qp := quotedprintable.NewWriter(&bodyPart)
 	if _, err := qp.Write([]byte(body)); err != nil {
 		return nil, err
 	}
 	if err := qp.Close(); err != nil {
 		return nil, err
 	}
+	if mixed == nil {
+		buf.Write(bodyPart.Bytes())
+	} else {
+		part, err := mixed.CreatePart(textproto.MIMEHeader{"Content-Type": {plain}, "Content-Transfer-Encoding": {"quoted-printable"}})
+		if err != nil {
+			return nil, err
+		}
+		if _, err = part.Write(bodyPart.Bytes()); err != nil {
+			return nil, err
+		}
+		for _, file := range msg.Files {
+			ct, _, err := mime.ParseMediaType(file.Type)
+			if err != nil || !strings.Contains(ct, "/") {
+				ct = "application/octet-stream"
+			}
+			name := sanitizeHeaderValue(file.Name)
+			part, err = mixed.CreatePart(textproto.MIMEHeader{"Content-Type": {ct}, "Content-Disposition": {mime.FormatMediaType("attachment", map[string]string{"filename": name})}, "Content-Transfer-Encoding": {"base64"}})
+			if err != nil {
+				return nil, err
+			}
+			// RFC 2045: 57 bytes encode to exactly 76 columns.
+			for data := file.Data; len(data) > 0; {
+				n := min(57, len(data))
+				if _, err = fmt.Fprint(part, base64.StdEncoding.EncodeToString(data[:n]), "\r\n"); err != nil {
+					return nil, err
+				}
+				data = data[n:]
+			}
+		}
+		if err = mixed.Close(); err != nil {
+			return nil, err
+		}
+	}
 	if !bytes.HasSuffix(buf.Bytes(), []byte("\r\n")) {
 		buf.WriteString("\r\n")
+	}
+	if buf.Len() > mimeparse.MaxRawBytes {
+		return nil, errors.New("message exceeds 25 MiB after encoding; remove a file or shorten the message")
 	}
 	return buf.Bytes(), nil
 }

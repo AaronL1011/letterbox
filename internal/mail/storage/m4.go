@@ -34,6 +34,9 @@ type GCReport struct {
 // (outbound_operations.mime_blob_key).
 func (s *Store) CollectGarbageBlobs(ctx context.Context, minAge time.Duration) (GCReport, error) {
 	var rep GCReport
+	if err := s.reapFiles(ctx); err != nil {
+		return rep, err
+	}
 	refs, err := s.referencedBlobKeys(ctx)
 	if err != nil {
 		return rep, err
@@ -123,7 +126,7 @@ func (s *Store) referencedBlobKeys(ctx context.Context) (map[string]bool, error)
 	// 1. Durable references (frozen outbound MIME waiting to send or append).
 	if err := s.Durable.Read(ctx, func(q *sql.Tx) error {
 		rows, err := q.QueryContext(ctx,
-			`SELECT owner_id, mime_blob_key FROM outbound_operations WHERE mime_blob_key != ''`)
+			`SELECT owner_id, mime_blob_key FROM outbound_operations WHERE mime_blob_key != '' UNION ALL SELECT owner_id,blob_key FROM editor_files`)
 		if err != nil {
 			return err
 		}

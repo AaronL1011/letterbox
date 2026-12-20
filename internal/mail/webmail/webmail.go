@@ -165,6 +165,10 @@ func Module(out ...**Service) kernel.Module {
 		k.Handle("POST /account/sender-name", k.RequireUser(http.HandlerFunc(svc.saveSenderName)))
 		k.Handle("POST /mail/sender-preview", k.RequireUser(http.HandlerFunc(svc.senderPreview)))
 		k.Handle("GET /compose", k.RequireUser(http.HandlerFunc(svc.composePage)))
+		k.Handle("POST /mail/recipients", k.RequireUser(http.HandlerFunc(svc.suggestions)))
+		k.Handle("POST /mail/drafts/{id}/files", k.RequireUser(http.HandlerFunc(svc.uploadFile)))
+		k.Handle("POST /setup/areas/{id}/from", k.RequireUser(http.HandlerFunc(svc.areaFrom)))
+		k.Handle("POST /setup/accounts/{id}/reconnect", k.RequireUser(http.HandlerFunc(svc.reconnect)))
 		k.Handle("POST /mail/drafts/save", k.RequireUser(http.HandlerFunc(svc.saveDraft)))
 		k.Handle("POST /mail/drafts/{id}/delete", k.RequireUser(http.HandlerFunc(svc.deleteDraft)))
 		k.Handle("POST /mail/send", k.RequireUser(http.HandlerFunc(svc.sendMail)))
@@ -423,7 +427,7 @@ func (s *Service) buildPageData(r *http.Request) (pageData, error) {
 	var replyForm *composeFormState
 	var sendOpts []sender.SendableOption
 	var selectedAllowImages bool
-	showReply := r.URL.Query().Get("reply") == "1"
+	showReply := r.URL.Query().Get("reply") == "1" || r.URL.Query().Get("reply") == "all"
 	if selected != nil {
 		atts, _ = s.store.ListAttachments(ctx, ownerID, selected.LocalMsgID)
 		if ov, found, oErr := s.store.GetWorkflowOverride(ctx, ownerID, selected.LocalMsgID); oErr == nil && found {
@@ -432,7 +436,12 @@ func (s *Service) buildPageData(r *http.Request) (pageData, error) {
 		if !selected.IsSent {
 			rf := s.buildReplyForm(ctx, ownerID, *selected, ids)
 			replyForm = &rf
-			if showReply {
+			if showReply && selectedID == selected.LocalMsgID {
+				if err := s.populateReply(ctx, ownerID, *selected, ids, &rf, r.URL.Query().Get("reply") == "all"); err != nil {
+					return pageData{}, err
+				}
+				rf.Inline = true
+				rf.ReturnURL = mailURL(view, area, query, selectedID)
 				sendOpts = ids.Options(rf.AccountID)
 			}
 		}
@@ -467,7 +476,7 @@ func (s *Service) buildPageData(r *http.Request) (pageData, error) {
 		Reply:               replyForm,
 		DefaultSenderName:   ids.DefaultName,
 		SendOptions:         sendOpts,
-		ShowReply:           showReply && replyForm != nil,
+		ShowReply:           replyForm != nil && replyForm.Inline,
 		Toast:               toast,
 		OpenDialog:          strings.TrimSpace(r.URL.Query().Get("dialog")),
 		Notice:              strings.TrimSpace(r.URL.Query().Get("notice")),
@@ -481,6 +490,14 @@ func (s *Service) index(w http.ResponseWriter, r *http.Request) {
 	data, err := s.buildPageData(r)
 	if err != nil {
 		httpx.Error(w, r, err)
+		return
+	}
+	if httpx.IsHTMX(r) && r.URL.Query().Has("reply") {
+		if !data.ShowReply {
+			http.Error(w, "This message is no longer in this view.", http.StatusConflict)
+			return
+		}
+		httpx.Render(w, r, 200, editor(*data.Reply, data.SendOptions))
 		return
 	}
 	httpx.Render(w, r, http.StatusOK, mailShell(data))

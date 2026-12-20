@@ -13,7 +13,7 @@ func (s *Store) ListDrafts(ctx context.Context, ownerID string) ([]Draft, error)
 	err := s.Durable.Read(ctx, func(tx *sql.Tx) error {
 		rows, err := tx.QueryContext(ctx, `
 			SELECT id, owner_id, account_id, from_address, to_json, cc_json, bcc_json,
-			       subject, body_text, reply_to_msg_id, in_reply_to, references_hdr, revision, updated_at
+			       subject, body_text, reply_to_msg_id, in_reply_to, references_hdr, revision, updated_at, editor
 			FROM drafts WHERE owner_id = ?
 			ORDER BY updated_at DESC LIMIT 100`, ownerID)
 		if err != nil {
@@ -24,7 +24,7 @@ func (s *Store) ListDrafts(ctx context.Context, ownerID string) ([]Draft, error)
 			var d Draft
 			if err := rows.Scan(
 				&d.ID, &d.OwnerID, &d.AccountID, &d.FromAddress, &d.ToJSON, &d.CcJSON, &d.BccJSON,
-				&d.Subject, &d.BodyText, &d.ReplyToMsgID, &d.InReplyTo, &d.ReferencesHdr, &d.Revision, &d.UpdatedAt,
+				&d.Subject, &d.BodyText, &d.ReplyToMsgID, &d.InReplyTo, &d.ReferencesHdr, &d.Revision, &d.UpdatedAt, &d.Editor,
 			); err != nil {
 				return err
 			}
@@ -42,11 +42,11 @@ func (s *Store) GetReplyDraft(ctx context.Context, ownerID, replyToMsgID string)
 	err := s.Durable.Read(ctx, func(tx *sql.Tx) error {
 		err := tx.QueryRowContext(ctx, `
 			SELECT id, owner_id, account_id, from_address, to_json, cc_json, bcc_json,
-			       subject, body_text, reply_to_msg_id, in_reply_to, references_hdr, revision, updated_at
+			       subject, body_text, reply_to_msg_id, in_reply_to, references_hdr, revision, updated_at, editor
 			FROM drafts WHERE owner_id = ? AND reply_to_msg_id = ?
 			ORDER BY updated_at DESC LIMIT 1`, ownerID, replyToMsgID).
 			Scan(&d.ID, &d.OwnerID, &d.AccountID, &d.FromAddress, &d.ToJSON, &d.CcJSON, &d.BccJSON,
-				&d.Subject, &d.BodyText, &d.ReplyToMsgID, &d.InReplyTo, &d.ReferencesHdr, &d.Revision, &d.UpdatedAt)
+				&d.Subject, &d.BodyText, &d.ReplyToMsgID, &d.InReplyTo, &d.ReferencesHdr, &d.Revision, &d.UpdatedAt, &d.Editor)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
 		}
@@ -61,10 +61,7 @@ func (s *Store) GetReplyDraft(ctx context.Context, ownerID, replyToMsgID string)
 
 // DeleteDraft deletes a draft scoped strictly to ownerID.
 func (s *Store) DeleteDraft(ctx context.Context, ownerID, id string) error {
-	return s.Durable.Write(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `DELETE FROM drafts WHERE id = ? AND owner_id = ?`, id, ownerID)
-		return err
-	})
+	return s.DiscardDraft(ctx, ownerID, id, nil)
 }
 
 // CountDrafts returns the number of durable drafts owned by ownerID.
@@ -78,26 +75,28 @@ func (s *Store) CountDrafts(ctx context.Context, ownerID string) (int, error) {
 
 // OutboundOp represents one queued, in-flight, sent, cancelled, or failed SMTP submission.
 type OutboundOp struct {
-	ID              string
-	OwnerID         string
-	DraftID         string
-	AccountID       string
-	FromAddress     string
-	SendSecretRef   string
-	SendUsername    string
-	RFCMessageID    string
-	MimeBlobKey     string
-	RcptJSON        string
-	ToDisplay       string
-	Subject         string
-	Status          string // queued | sending | sent | cancelled | failed | uncertain
-	SendAfter       string
-	SentAppendState string // pending | done | skipped | failed
-	DraftSnapshot   string
-	AppendAttempts  int
-	LastError       string
-	CreatedAt       string
-	UpdatedAt       string
+	ExpectedRevision *int64
+	Files            []AttachmentMeta
+	ID               string
+	OwnerID          string
+	DraftID          string
+	AccountID        string
+	FromAddress      string
+	SendSecretRef    string
+	SendUsername     string
+	RFCMessageID     string
+	MimeBlobKey      string
+	RcptJSON         string
+	ToDisplay        string
+	Subject          string
+	Status           string // queued | sending | sent | cancelled | failed | uncertain
+	SendAfter        string
+	SentAppendState  string // pending | done | skipped | failed
+	DraftSnapshot    string
+	AppendAttempts   int
+	LastError        string
+	CreatedAt        string
+	UpdatedAt        string
 }
 
 const outboundSelectCols = `
@@ -140,8 +139,10 @@ func (s *Store) EnqueueOutbound(ctx context.Context, op OutboundOp) error {
 		if err != nil || op.DraftSnapshot == "" {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `DELETE FROM drafts WHERE owner_id = ? AND id = ?`, op.OwnerID, op.DraftID)
-		return err
+		if err := pinFiles(ctx, tx, op.OwnerID, op.Files); err != nil {
+			return err
+		}
+		return closeDraft(ctx, tx, op.OwnerID, op.DraftID, op.ExpectedRevision)
 	})
 }
 

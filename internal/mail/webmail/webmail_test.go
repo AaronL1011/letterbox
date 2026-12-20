@@ -651,6 +651,7 @@ func TestWebmailM2ReplyComposeDraftsUndoSendAndWriteback(t *testing.T) {
 	// 4. Queue send with 30s undo window ->Undo bar appears -> Cancel restores draft!
 	sendResp := ownerA.Post(t, "/mail/send", url.Values{
 		"draft_id":     {"drf-m2"},
+		"revision":     {"1"},
 		"from_address": {"travel@mail.example.com"},
 		"to":           {"host@travel.example"},
 		"subject":      {"Re: Cabin check-in"},
@@ -684,6 +685,7 @@ func TestWebmailM2ReplyComposeDraftsUndoSendAndWriteback(t *testing.T) {
 	svc.SetTestTransport(tr, 0)
 	sendNow := ownerA.Post(t, "/mail/send", url.Values{
 		"draft_id":     {"drf-m2"},
+		"revision":     {"3"},
 		"from_address": {"travel@mail.example.com"},
 		"to":           {"host@travel.example"},
 		"subject":      {"Re: Cabin check-in"},

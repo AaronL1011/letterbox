@@ -100,8 +100,8 @@ func (m *Manager) MoveMessageView(ctx context.Context, ownerID, localMsgID, dest
 }
 
 // ReviewNewSender resolves a pending New-senders screening item for (sender_email, delivered_to)
-// into destView ("inbox" | "reading" | "receipts" | "archive"). Future messages from that sender
-// to that exact delivered_to address route automatically; other addresses are unaffected.
+// into destView. The special "once" choice only archives this message locally.
+// Other choices also route future mail from that sender to that exact address.
 func (m *Manager) ReviewNewSender(ctx context.Context, ownerID, localMsgID, destView string) (storage.CachedMessage, error) {
 	msg, rev, err := m.store.ResolveScreeningDecision(ctx, ownerID, localMsgID, destView)
 	if err != nil {

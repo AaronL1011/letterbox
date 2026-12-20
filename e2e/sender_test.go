@@ -45,7 +45,13 @@ func TestSenderIdentity(t *testing.T) {
 	}
 	p.MustElement("#composeFrom").MustSelectAllText().MustInput("hello@studio.example.com")
 	p.Wait("updated wildcard preview", func() bool { return p.Has("Studio & Co. <hello@studio.example.com>") })
+	p.MustElement("#composeTo").MustInput("unfinished@")
+	p.Wait("save incomplete recipient", func() bool { return p.Count("[data-saved]") == 1 })
 	p.Shot("compose")
+	drafts, err := mail.Store().ListDrafts(t.Context(), owner)
+	if err != nil || len(drafts) != 1 || drafts[0].Editor.To != "unfinished@" {
+		t.Fatalf("draft = %+v, %v", drafts, err)
+	}
 
 	_, err = mail.Store().UpsertCachedMessage(t.Context(), storage.CachedMessage{
 		LocalMsgID: "hello", OwnerID: owner, AccountID: acct.ID, View: "inbox",

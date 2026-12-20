@@ -170,6 +170,7 @@ func openMigrated(ctx context.Context, file, name, subdir string) (*db.DB, error
 
 // Draft is a durable mutable draft stored in durable.db.
 type Draft struct {
+	Editor        Editor
 	ID            string
 	OwnerID       string
 	AccountID     string
@@ -192,6 +193,12 @@ func (s *Store) SaveDraft(ctx context.Context, d Draft) error {
 }
 
 func saveDraftTx(ctx context.Context, tx *sql.Tx, d Draft) error {
+	if err := checkDraft(ctx, tx, d.OwnerID, d.ID, &d.Revision); err != nil {
+		return err
+	}
+	if err := pinFiles(ctx, tx, d.OwnerID, d.Editor.Files); err != nil {
+		return err
+	}
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 	if d.ToJSON == "" {
 		d.ToJSON = "[]"
@@ -205,8 +212,8 @@ func saveDraftTx(ctx context.Context, tx *sql.Tx, d Draft) error {
 	_, err := tx.ExecContext(ctx, `
 			INSERT INTO drafts (
 				id, owner_id, account_id, from_address, to_json, cc_json, bcc_json,
-				subject, body_text, reply_to_msg_id, in_reply_to, references_hdr, revision, updated_at
-			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				subject, body_text, reply_to_msg_id, in_reply_to, references_hdr, revision, updated_at, editor
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(id) DO UPDATE SET
 				account_id = excluded.account_id,
 				from_address = excluded.from_address,
@@ -218,11 +225,11 @@ func saveDraftTx(ctx context.Context, tx *sql.Tx, d Draft) error {
 				reply_to_msg_id = excluded.reply_to_msg_id,
 				in_reply_to = excluded.in_reply_to,
 				references_hdr = excluded.references_hdr,
-				revision = drafts.revision + 1,
+				revision = drafts.revision + 1, editor = excluded.editor,
 				updated_at = excluded.updated_at
 			WHERE drafts.owner_id = excluded.owner_id`,
 		d.ID, d.OwnerID, d.AccountID, d.FromAddress, d.ToJSON, d.CcJSON, d.BccJSON,
-		d.Subject, d.BodyText, d.ReplyToMsgID, d.InReplyTo, d.ReferencesHdr, max(1, d.Revision), now)
+		d.Subject, d.BodyText, d.ReplyToMsgID, d.InReplyTo, d.ReferencesHdr, d.Revision+1, now, d.Editor)
 	return err
 }
 
@@ -232,10 +239,10 @@ func (s *Store) GetDraft(ctx context.Context, ownerID, id string) (Draft, error)
 	err := s.Durable.Read(ctx, func(tx *sql.Tx) error {
 		return tx.QueryRowContext(ctx, `
 			SELECT id, owner_id, account_id, from_address, to_json, cc_json, bcc_json,
-			       subject, body_text, reply_to_msg_id, in_reply_to, references_hdr, revision, updated_at
+			       subject, body_text, reply_to_msg_id, in_reply_to, references_hdr, revision, updated_at, editor
 			FROM drafts WHERE id = ? AND owner_id = ?`, id, ownerID).
 			Scan(&d.ID, &d.OwnerID, &d.AccountID, &d.FromAddress, &d.ToJSON, &d.CcJSON, &d.BccJSON,
-				&d.Subject, &d.BodyText, &d.ReplyToMsgID, &d.InReplyTo, &d.ReferencesHdr, &d.Revision, &d.UpdatedAt)
+				&d.Subject, &d.BodyText, &d.ReplyToMsgID, &d.InReplyTo, &d.ReferencesHdr, &d.Revision, &d.UpdatedAt, &d.Editor)
 	})
 	return d, err
 }
@@ -293,6 +300,7 @@ type CachedMessage struct {
 	SanitizedHTML         string
 	BlockedRemoteImages   int
 	RawBlobKey            string
+	ReplyToHeader         string
 	ToHeader              string
 	CcHeader              string
 	ReferencesHdr         string
@@ -328,8 +336,8 @@ func (s *Store) UpsertCachedMessage(ctx context.Context, m CachedMessage) (uint6
 				local_msg_id, owner_id, account_id, conversation_id, rfc_message_id, in_reply_to,
 				sender_name, sender_email, delivered_to, attribution_confidence, matched_rule_id,
 				area_id, view, subject, preview, body_text, sanitized_html, blocked_remote_images,
-				raw_blob_key, has_attachments, unread, is_sent, received_at
-			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				raw_blob_key, has_attachments, unread, is_sent, received_at, to_header, cc_header, reply_to_header, references_hdr
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(local_msg_id) DO UPDATE SET
 				area_id = excluded.area_id,
 				view = excluded.view,
@@ -338,12 +346,12 @@ func (s *Store) UpsertCachedMessage(ctx context.Context, m CachedMessage) (uint6
 				body_text = excluded.body_text,
 				sanitized_html = excluded.sanitized_html,
 				blocked_remote_images = excluded.blocked_remote_images,
-				unread = excluded.unread
+				unread = excluded.unread, to_header=excluded.to_header,cc_header=excluded.cc_header,reply_to_header=excluded.reply_to_header,references_hdr=excluded.references_hdr
 			WHERE messages.owner_id = excluded.owner_id`,
 			m.LocalMsgID, m.OwnerID, m.AccountID, m.ConversationID, m.RFCMessageID, m.InReplyTo,
 			m.SenderName, m.SenderEmail, m.DeliveredTo, m.AttributionConfidence, m.MatchedRuleID,
 			m.AreaID, m.View, m.Subject, m.Preview, m.BodyText, m.SanitizedHTML, m.BlockedRemoteImages,
-			m.RawBlobKey, boolInt(m.HasAttachments), boolInt(m.Unread), boolInt(m.IsSent), m.ReceivedAt)
+			m.RawBlobKey, boolInt(m.HasAttachments), boolInt(m.Unread), boolInt(m.IsSent), m.ReceivedAt, m.ToHeader, m.CcHeader, m.ReplyToHeader, m.ReferencesHdr)
 		if err != nil {
 			return err
 		}
@@ -389,7 +397,7 @@ const messageSelectCols = `
 	m.sender_name, m.sender_email, m.delivered_to, m.attribution_confidence, m.matched_rule_id,
 	m.matched_rule_pattern, m.attribution_evidence,
 	m.area_id, m.view, m.subject, m.preview, m.body_text, m.sanitized_html, m.blocked_remote_images,
-	m.raw_blob_key, m.to_header, m.cc_header, m.references_hdr, m.has_attachments, m.unread, m.is_sent, m.received_at,
+	m.raw_blob_key, m.reply_to_header, m.to_header, m.cc_header, m.references_hdr, m.has_attachments, m.unread, m.is_sent, m.received_at,
 	m.defer_until, m.defer_label, m.sender_review_state`
 
 // ListMessages lists cached messages for ownerID, optionally filtered by view, areaID, or FTS5 query.
@@ -588,7 +596,7 @@ func scanMessageRow(s rowScanner) (CachedMessage, error) {
 		&m.SenderName, &m.SenderEmail, &m.DeliveredTo, &m.AttributionConfidence, &m.MatchedRuleID,
 		&m.MatchedRulePattern, &m.AttributionEvidence,
 		&m.AreaID, &m.View, &m.Subject, &m.Preview, &m.BodyText, &m.SanitizedHTML, &m.BlockedRemoteImages,
-		&m.RawBlobKey, &m.ToHeader, &m.CcHeader, &m.ReferencesHdr, &hasAtt, &unread, &isSent, &m.ReceivedAt,
+		&m.RawBlobKey, &m.ReplyToHeader, &m.ToHeader, &m.CcHeader, &m.ReferencesHdr, &hasAtt, &unread, &isSent, &m.ReceivedAt,
 		&m.DeferUntil, &m.DeferLabel, &m.SenderReviewState,
 	)
 	m.HasAttachments = hasAtt != 0

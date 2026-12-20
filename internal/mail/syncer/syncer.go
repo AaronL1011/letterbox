@@ -654,15 +654,15 @@ func (m *Manager) ingestMessage(
 				area_id, view, subject, preview, body_text, sanitized_html, blocked_remote_images,
 				raw_blob_key, has_attachments, unread, is_sent, received_at,
 				to_header, cc_header, references_hdr, attribution_evidence, matched_rule_pattern,
-				defer_until, defer_label, sender_review_state
-			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				defer_until, defer_label, sender_review_state,reply_to_header
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(local_msg_id) DO UPDATE SET
 				conversation_id = excluded.conversation_id, in_reply_to = excluded.in_reply_to,
 				sender_name = excluded.sender_name, sender_email = excluded.sender_email,
 				subject = excluded.subject, preview = excluded.preview, body_text = excluded.body_text,
 				sanitized_html = excluded.sanitized_html, blocked_remote_images = excluded.blocked_remote_images,
 				raw_blob_key = excluded.raw_blob_key, has_attachments = excluded.has_attachments,
-				to_header = excluded.to_header, cc_header = excluded.cc_header,
+				to_header = excluded.to_header, cc_header = excluded.cc_header, reply_to_header=excluded.reply_to_header,
 				references_hdr = excluded.references_hdr, received_at = excluded.received_at,
 				delivered_to = excluded.delivered_to,
 				attribution_confidence = excluded.attribution_confidence,
@@ -682,7 +682,7 @@ func (m *Manager) ingestMessage(
 			rawBlobHash, boolInt(hasVisibleAttachments), boolInt(unread), boolInt(isSent), receivedAt.UTC().Format(time.RFC3339),
 			mimeparse.FormatAddresses(parsed.To), mimeparse.FormatAddresses(parsed.Cc),
 			strings.Join(parsed.References, " "), attr.Evidence, attr.Rule.Pattern,
-			deferUntil, deferLabel, reviewState,
+			deferUntil, deferLabel, reviewState, mimeparse.FormatAddresses(parsed.ReplyTo),
 		)
 		if err != nil {
 			return err

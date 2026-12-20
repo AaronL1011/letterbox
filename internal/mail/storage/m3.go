@@ -337,14 +337,17 @@ func (s *Store) ListScreeningMessages(ctx context.Context, ownerID, areaID strin
 	return s.ListMessages(ctx, ownerID, "screening", areaID, "")
 }
 
-// ResolveScreeningDecision applies a user decision (inbox | reading | receipts | archive) to localMsgID
-// and any other pending screening messages from the same (sender_email, delivered_to) pair.
+// ResolveScreeningDecision applies a decision to the sender/address pair, except
+// for "once", which dismisses just this message without touching sender rules.
 func (s *Store) ResolveScreeningDecision(ctx context.Context, ownerID, localMsgID, destView string) (CachedMessage, uint64, error) {
 	msg, err := s.GetMessage(ctx, ownerID, localMsgID)
 	if err != nil {
 		return CachedMessage{}, 0, err
 	}
+	once := destView == "once"
 	switch destView {
+	case "once":
+		destView = "archive"
 	case "inbox", "reading", "receipts", "archive":
 	default:
 		destView = "inbox"
@@ -353,7 +356,9 @@ func (s *Store) ResolveScreeningDecision(ctx context.Context, ownerID, localMsgI
 	if destView == "archive" {
 		reviewState = "declined"
 	}
-	if err := s.UpsertSenderDecision(ctx, ownerID, msg.DeliveredTo, msg.SenderEmail, destView); err != nil {
+	if once {
+		reviewState = "dismissed"
+	} else if err := s.UpsertSenderDecision(ctx, ownerID, msg.DeliveredTo, msg.SenderEmail, destView); err != nil {
 		return CachedMessage{}, 0, err
 	}
 	now := time.Now().UTC().Format(time.RFC3339)
@@ -380,15 +385,14 @@ func (s *Store) ResolveScreeningDecision(ctx context.Context, ownerID, localMsgI
 
 	var rev uint64
 	err = s.Cache().Write(ctx, func(tx *sql.Tx) error {
-		// Move this message AND any other pending messages from the same sender to the same address.
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE messages
 			SET view = ?, sender_review_state = ?
 			WHERE owner_id = ? AND (
 				local_msg_id = ?
-				OR (view = 'screening' AND LOWER(delivered_to) = LOWER(?) AND LOWER(sender_email) = LOWER(?))
+				OR (NOT ? AND view = 'screening' AND LOWER(delivered_to) = LOWER(?) AND LOWER(sender_email) = LOWER(?))
 			)`,
-			destView, reviewState, ownerID, localMsgID, msg.DeliveredTo, msg.SenderEmail); err != nil {
+			destView, reviewState, ownerID, localMsgID, once, msg.DeliveredTo, msg.SenderEmail); err != nil {
 			return err
 		}
 		var err error
@@ -405,7 +409,11 @@ func (s *Store) UndoScreeningDecision(ctx context.Context, ownerID, localMsgID s
 	if err != nil {
 		return CachedMessage{}, 0, err
 	}
-	_ = s.DeleteSenderDecision(ctx, ownerID, msg.DeliveredTo, msg.SenderEmail)
+	if msg.SenderReviewState != "dismissed" {
+		if err := s.DeleteSenderDecision(ctx, ownerID, msg.DeliveredTo, msg.SenderEmail); err != nil {
+			return CachedMessage{}, 0, err
+		}
+	}
 	now := time.Now().UTC().Format(time.RFC3339)
 	if err := s.Durable.Write(ctx, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `

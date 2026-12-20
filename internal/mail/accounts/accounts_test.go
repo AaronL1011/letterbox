@@ -2,11 +2,21 @@ package accounts
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/aaronl1011/letterbox/internal/mail/addresses"
 	"github.com/aaronl1011/letterbox/internal/mail/storage"
 )
+
+type reconnectProbe struct{}
+
+func (reconnectProbe) Test(_ context.Context, _ Account, password string) (ProbeResult, error) {
+	if password != "replacement" {
+		return ProbeResult{}, errors.New("invalid password")
+	}
+	return ProbeResult{SupportsIDLE: true}, nil
+}
 
 func TestAccountCreateEncryptsSecretAndSeedsPrimaryRule(t *testing.T) {
 	ctx := context.Background()
@@ -57,6 +67,30 @@ func TestAccountCreateEncryptsSecretAndSeedsPrimaryRule(t *testing.T) {
 	rules, err := addrStore.ListRulesByAccount(ctx, "owner-1", acct.ID)
 	if err != nil || len(rules) != 1 || rules[0].Pattern != "mail@example.com" || rules[0].SendPolicy != addresses.SendViaMailbox {
 		t.Fatalf("unexpected seeded rules: %+v err=%v", rules, err)
+	}
+
+	if _, err := acctStore.Reconnect(ctx, "owner-1", acct.ID, "invalid", reconnectProbe{}); err == nil {
+		t.Fatal("failed probe accepted")
+	}
+	if current, err := acctStore.Get(ctx, "owner-1", acct.ID); err != nil || current.SecretRef != acct.SecretRef {
+		t.Fatalf("failed reconnect changed account: %v", err)
+	}
+	if got, err := acctStore.Password(ctx, "owner-1", acct.SecretRef); err != nil || got != pw {
+		t.Fatal("failed reconnect lost previous password")
+	}
+	previous := acct.SecretRef
+	acct, err = acctStore.Reconnect(ctx, "owner-1", acct.ID, "replacement", reconnectProbe{})
+	if err != nil || acct.ID != rules[0].AccountID || acct.SecretRef == previous || acct.Status != "active" {
+		t.Fatalf("reconnect did not preserve account: %v", err)
+	}
+	if got, err := acctStore.Password(ctx, "owner-1", acct.SecretRef); err != nil || got != "replacement" {
+		t.Fatal("replacement credential missing")
+	}
+	if _, err := acctStore.Password(ctx, "owner-1", previous); err == nil {
+		t.Fatal("previous password not retired")
+	}
+	if current, err := addrStore.ListRulesByAccount(ctx, "owner-1", acct.ID); err != nil || len(current) != 1 || current[0].ID != rules[0].ID {
+		t.Fatal("reconnect lost address rules")
 	}
 
 	// Delete cleans up secret and rules.
