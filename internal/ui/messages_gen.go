@@ -124,6 +124,26 @@ func (messages) SignIn() i18n.Msg {
 	return i18n.Msg{Key: "ui.sign_in"}
 }
 
+// ThemeDark is "Dark".
+func (messages) ThemeDark() i18n.Msg {
+	return i18n.Msg{Key: "ui.theme.dark"}
+}
+
+// ThemeLabel is "Theme".
+func (messages) ThemeLabel() i18n.Msg {
+	return i18n.Msg{Key: "ui.theme.label"}
+}
+
+// ThemeLight is "Light".
+func (messages) ThemeLight() i18n.Msg {
+	return i18n.Msg{Key: "ui.theme.light"}
+}
+
+// ThemeSystem is "System".
+func (messages) ThemeSystem() i18n.Msg {
+	return i18n.Msg{Key: "ui.theme.system"}
+}
+
 // TryAgain is "Try again".
 func (messages) TryAgain() i18n.Msg {
 	return i18n.Msg{Key: "ui.try_again"}

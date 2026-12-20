@@ -1,36 +1,45 @@
 /*
- * Letterbox theme tokens: warm-neutral paper surfaces and a single restrained
- * letterbox-red accent (#9e402b), aligned 1:1 with design/webmail-ux-mock.html.
+ * Warm paper by day, olive charcoal at night. The rail recedes behind the
+ * message list and the letter stays the lightest pane in either scheme.
+ * The base tokens layer handles System and explicit data-theme overrides.
  */
 :root {
-  color-scheme: light;
   --hue: 100;
   --hue-accent: 26;
 
-  --surface-0: #f7f8f3;
-  --surface-1: #fffefa;
-  --surface-2: #efefe9;
-  --surface-3: #eef0e9;
-  --border: #e7e8e1;
-  --border-strong: #cfd3c5;
-  --text-1: #292b28;
-  --text-2: #555b52;
-  --text-3: #72756e;
+  --surface-0: light-dark(#f7f8f3, #1a1c19);
+  --surface-1: light-dark(#fffefa, #222420);
+  --surface-2: light-dark(#efefe9, #2b2e28);
+  --surface-3: light-dark(#eef0e9, #353b31);
+  --border: light-dark(#e7e8e1, #383c34);
+  --border-strong: light-dark(#cfd3c5, #505649);
+  --text-1: light-dark(#292b28, #eeede4);
+  --text-2: light-dark(#555b52, #c7cabc);
+  --text-3: light-dark(#72756e, #adb2a4);
 
-  --accent: #9e402b;
-  --accent-hover: #833220;
-  --accent-subtle: #f6eae4;
-  --accent-contrast: #ffffff;
+  /* Pick up the sunlit enamel on the mailbox instead of inverting its red. */
+  --accent: light-dark(#9e402b, #f09376);
+  --accent-hover: light-dark(#833220, #ffaf91);
+  --accent-subtle: light-dark(#f6eae4, #412d26);
+  --accent-contrast: light-dark(#ffffff, #321b14);
 
-  --lb-paper: #fffefa;
-  --lb-sidebar: #efefe9;
-  --lb-wash: #f7f8f3;
-  --lb-soft: #f7f8f3;
-  --lb-selected: #eef0e9;
-  --lb-line: #e7e8e1;
-  --lb-ink: #292b28;
-  --lb-quiet: #555b52;
-  --lb-muted: #72756e;
-  --lb-accent: #9e402b;
+  --lb-paper: var(--surface-1);
+  --lb-sidebar: light-dark(#efefe9, #171916);
+  --lb-nav-hover: light-dark(#e1e4d9, #272b24);
+  --lb-nav-current: light-dark(#dde1d5, #32382e);
+  --lb-list: light-dark(#fbfcf8, #1d1f1c);
+  --lb-row-hover: light-dark(#f2f4ec, #292d26);
+  --lb-selected: var(--surface-3);
+  --lb-wash: var(--surface-0);
+  --lb-soft: light-dark(#f7f8f3, #2b2e28);
+  --lb-line: var(--border);
+  --lb-ink: var(--text-1);
+  --lb-ink-hover: light-dark(#454a3e, #d4d8ca);
+  --lb-on-ink: light-dark(#ffffff, #222420);
+  --lb-quiet: var(--text-2);
+  --lb-muted: var(--text-3);
+  --lb-accent: var(--accent);
+  --lb-error: light-dark(#fdf3f1, #392822);
+  --lb-backdrop: light-dark(#24291d38, #07090699);
   --lb-font: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }

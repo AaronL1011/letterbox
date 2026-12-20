@@ -32,10 +32,24 @@ templ DefaultShell(title string) {
 			<footer class="shell-footer">
 				<div class="center cluster">
 					@LanguagePicker()
+					@ThemePicker()
 				</div>
 			</footer>
 		</div>
 	}
+}
+
+// ThemePicker is shared by the mailbox sidebar and the account/sign-in footer.
+// Without JS the browser follows the system scheme and the picker stays hidden.
+templ ThemePicker() {
+	<label class="cluster theme-picker" data-gap="2xs" hidden>
+		@msg.ThemeLabel()
+		<select class="input" autocomplete="off">
+			<option value="system">@msg.ThemeSystem()</option>
+			<option value="light">@msg.ThemeLight()</option>
+			<option value="dark">@msg.ThemeDark()</option>
+		</select>
+	</label>
 }
 
 // LanguagePicker switches the interface language, when there's more than one.

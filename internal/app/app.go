@@ -24,7 +24,7 @@ var overrides embed.FS
 var Brand = ui.Brand{
 	Name:      "letterbox",
 	ShortName: "letterbox",
-	Colors:    ui.BrandColors{Light: "#f5f6f0", Dark: "#f5f6f0"},
+	Colors:    ui.BrandColors{Light: "#fffefa", Dark: "#222420"},
 	Email: ui.BrandEmail{
 		Background: "#fefdf8",
 		Text:       "#24291d",

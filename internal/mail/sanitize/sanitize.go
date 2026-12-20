@@ -385,10 +385,10 @@ func WrapReadingDocument(fragment string) string {
 }
 
 func wrapDoc(fragment string, reading bool) string {
-	fontRule := `font: 15px/1.8 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #3f453b;`
+	fontRule := `font: 15px/1.8 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: light-dark(#3f453b, #dddfd3);`
 	paraGap := "17px"
 	if reading {
-		fontRule = `font: 17px/1.85 Georgia, "Times New Roman", serif; color: #3b4035;`
+		fontRule = `font: 17px/1.85 Georgia, "Times New Roman", serif; color: light-dark(#3b4035, #e4e2d5);`
 		paraGap = "22px"
 	}
 	return `<!doctype html>
@@ -398,7 +398,10 @@ func wrapDoc(fragment string, reading bool) string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   *, *::before, *::after { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; height: auto; background: #fffefa; }
+  :root { color-scheme: light dark; }
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
+  html, body { margin: 0; padding: 0; height: auto; background: light-dark(#fffefa, #222420); }
   body {
     ` + fontRule + `
     display: flow-root;
@@ -410,17 +413,17 @@ func wrapDoc(fragment string, reading bool) string {
   }
   p { margin: 0 0 ` + paraGap + `; }
   p:last-child { margin-bottom: 0; }
-  a { color: #9e402b; text-underline-offset: 2px; }
+  a { color: light-dark(#9e402b, #f09376); text-underline-offset: 2px; }
   blockquote {
     margin: 14px 0;
     padding: 2px 0 2px 14px;
-    border-left: 2px solid #d5d9cb;
-    color: #72756e;
+    border-left: 2px solid light-dark(#d5d9cb, #505649);
+    color: light-dark(#72756e, #adb2a4);
   }
   pre, code {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 13px;
-    background: #f7f8f3;
+    background: light-dark(#f7f8f3, #2b2e28);
     border-radius: 3px;
   }
   pre { padding: 12px 14px; overflow-x: auto; }
