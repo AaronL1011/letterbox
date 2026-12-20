@@ -5,10 +5,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
-	"github.com/aaronl1011/letterbox/internal/mail/accounts"
 	"github.com/aaronl1011/letterbox/internal/mail/live"
 	"github.com/aaronl1011/letterbox/internal/mail/storage"
 )
@@ -20,10 +20,6 @@ const maxWritebackAttempts = 6
 // and wakes the account's IMAP worker.
 func (m *Manager) MarkUnread(ctx context.Context, ownerID, localMsgID string, unread bool) error {
 	msg, err := m.store.GetMessage(ctx, ownerID, localMsgID)
-	if err != nil {
-		return err
-	}
-	rev, err := m.store.UpdateMessageUnread(ctx, ownerID, localMsgID, unread)
 	if err != nil {
 		return err
 	}
@@ -40,8 +36,12 @@ func (m *Manager) MarkUnread(ctx context.Context, ownerID, localMsgID string, un
 	}); err != nil {
 		return err
 	}
+	defer m.TriggerSync(msg.AccountID)
+	rev, err := m.store.UpdateMessageUnread(ctx, ownerID, localMsgID, unread)
+	if err != nil {
+		return err
+	}
 	m.publishRev(ownerID, msg.AccountID, rev, []string{msg.View})
-	m.TriggerSync(msg.AccountID)
 	return nil
 }
 
@@ -65,13 +65,6 @@ func (m *Manager) ArchiveMessage(ctx context.Context, ownerID, localMsgID string
 		return fmt.Errorf("archive mailbox %q is an unsafe auto-purge folder; change Archive folder in setup", dest)
 	}
 
-	if err := m.store.SetWorkflowOverride(ctx, ownerID, localMsgID, "archive"); err != nil {
-		return err
-	}
-	rev, err := m.store.UpdateMessageView(ctx, ownerID, localMsgID, "archive")
-	if err != nil {
-		return err
-	}
 	if err := m.store.EnqueueRemoteMutation(ctx, storage.RemoteMutation{
 		ID:         newID("mut"),
 		OwnerID:    ownerID,
@@ -81,8 +74,12 @@ func (m *Manager) ArchiveMessage(ctx context.Context, ownerID, localMsgID string
 	}); err != nil {
 		return err
 	}
+	defer m.TriggerSync(msg.AccountID)
+	rev, err := m.store.UpdateMessageView(ctx, ownerID, localMsgID, "archive")
+	if err != nil {
+		return err
+	}
 	m.publishRev(ownerID, msg.AccountID, rev, []string{msg.View, "archive"})
-	m.TriggerSync(msg.AccountID)
 	return nil
 }
 
@@ -94,18 +91,14 @@ func (m *Manager) UnarchiveMessage(ctx context.Context, ownerID, localMsgID stri
 	if err != nil {
 		return err
 	}
-	if err := m.store.ClearWorkflowOverride(ctx, ownerID, localMsgID); err != nil {
-		return err
-	}
 	destView := "inbox"
 	if msg.MatchedRuleID != "" {
 		if rule, rErr := m.addrs.GetRule(ctx, ownerID, msg.MatchedRuleID); rErr == nil && rule.DefaultDestination != "" && !rule.SuppressInbox {
 			destView = rule.DefaultDestination
 		}
 	}
-	rev, err := m.store.UpdateMessageView(ctx, ownerID, localMsgID, destView)
-	if err != nil {
-		return err
+	if dec, found, err := m.store.GetSenderDecision(ctx, ownerID, msg.DeliveredTo, msg.SenderEmail); err == nil && found && dec.Destination != "archive" {
+		destView = dec.Destination
 	}
 	if err := m.store.EnqueueRemoteMutation(ctx, storage.RemoteMutation{
 		ID:         newID("mut"),
@@ -116,8 +109,12 @@ func (m *Manager) UnarchiveMessage(ctx context.Context, ownerID, localMsgID stri
 	}); err != nil {
 		return err
 	}
+	defer m.TriggerSync(msg.AccountID)
+	rev, err := m.store.UpdateMessageView(ctx, ownerID, localMsgID, destView)
+	if err != nil {
+		return err
+	}
 	m.publishRev(ownerID, msg.AccountID, rev, []string{"archive", destView})
-	m.TriggerSync(msg.AccountID)
 	return nil
 }
 
@@ -139,39 +136,48 @@ func (m *Manager) KeepForReading(ctx context.Context, ownerID, localMsgID string
 	return nil
 }
 
-// drainRemoteMutations executes pending durable IMAP writebacks for acct before a sync pass.
-func (m *Manager) drainRemoteMutations(ctx context.Context, acct accounts.Account, sess Session) int {
+// Validate writes against this pass's inventory. A move invalidates the
+// inventory even when the server's final acknowledgement is lost.
+func (p *syncPass) drainRemoteMutations(ctx context.Context, sess Session) (bool, error) {
 	ws, ok := sess.(WriteSession)
 	if !ok {
-		return 0
+		return false, nil
 	}
-	muts, err := m.store.ListPendingRemoteMutations(ctx, acct.ID, time.Now())
-	if err != nil || len(muts) == 0 {
-		return 0
+	m := p.manager
+	muts, err := m.store.ListPendingRemoteMutations(ctx, p.account.ID, time.Now())
+	if err != nil {
+		return false, err
 	}
-
-	applied := 0
+	rescan := false
 	for _, mut := range muts {
 		if ctx.Err() != nil {
-			break
+			return false, ctx.Err()
 		}
-		err := m.applyOneMutation(ctx, acct, ws, mut)
+		if mut.Op == "archive" || mut.Op == "unarchive" {
+			rescan = true
+		}
+		err := p.applyOneMutation(ctx, ws, mut)
 		if err == nil {
-			_ = m.store.MarkRemoteMutationDone(ctx, mut.ID)
-			applied++
+			if err := m.store.MarkRemoteMutationDone(ctx, mut.ID); err != nil {
+				return false, err
+			}
 			continue
 		}
 		var perm permanentMutationError
 		if errors.As(err, &perm) || mut.Attempts+1 >= maxWritebackAttempts {
 			m.log.Warn("syncer: remote mutation failed permanently", "op", mut.Op, "msg", mut.LocalMsgID, "err", err)
-			_ = m.store.MarkRemoteMutationFailed(ctx, mut.ID, err.Error())
+			if err := m.store.MarkRemoteMutationFailed(ctx, mut.ID, err.Error()); err != nil {
+				return false, err
+			}
 			continue
 		}
 		backoff := time.Duration(1<<min(mut.Attempts, 5)) * 5 * time.Second
 		m.log.Warn("syncer: remote mutation retry scheduled", "op", mut.Op, "msg", mut.LocalMsgID, "retry_in", backoff, "err", err)
-		_ = m.store.MarkRemoteMutationRetry(ctx, mut.ID, err.Error(), time.Now().Add(backoff))
+		if err := m.store.MarkRemoteMutationRetry(ctx, mut.ID, err.Error(), time.Now().Add(backoff)); err != nil {
+			return false, err
+		}
 	}
-	return applied
+	return rescan, nil
 }
 
 type permanentMutationError struct{ err error }
@@ -179,23 +185,29 @@ type permanentMutationError struct{ err error }
 func (e permanentMutationError) Error() string { return e.err.Error() }
 func (e permanentMutationError) Unwrap() error { return e.err }
 
-func (m *Manager) applyOneMutation(ctx context.Context, acct accounts.Account, ws WriteSession, mut storage.RemoteMutation) error {
-	rec, err := m.store.LookupIdentityByLocalID(ctx, mut.OwnerID, mut.LocalMsgID)
+func (p *syncPass) applyOneMutation(ctx context.Context, ws WriteSession, mut storage.RemoteMutation) error {
+	acct := p.account
+	rec, err := p.manager.store.LookupIdentityByLocalID(ctx, mut.OwnerID, mut.LocalMsgID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return permanentMutationError{errors.New("message identity not found in ledger")}
 		}
 		return err
 	}
-	if rec.UID <= 0 {
+	if rec.AccountID != acct.ID || rec.UIDValidity <= 0 || rec.UID <= 0 {
 		return permanentMutationError{errors.New("invalid remote UID")}
 	}
 
+	observed, ok := p.folders[rec.MailboxName]
+	if !ok || int64(observed.meta.UIDValidity) != rec.UIDValidity {
+		return errUIDValidityChanged
+	}
+	if _, present := slices.BinarySearch(observed.uids, uint32(rec.UID)); !present {
+		return errors.New("message moved or expunged; reconcile before writeback")
+	}
 	switch mut.Op {
-	case "mark_read":
-		return ws.SetSeen(ctx, rec.MailboxName, uint32(rec.UID), true)
-	case "mark_unread":
-		return ws.SetSeen(ctx, rec.MailboxName, uint32(rec.UID), false)
+	case "mark_read", "mark_unread":
+		return ws.SetSeen(ctx, rec.MailboxName, uint32(rec.UIDValidity), uint32(rec.UID), mut.Op == "mark_read")
 	case "archive":
 		dest := acct.ArchiveMailbox
 		if dest == "" {
@@ -207,12 +219,12 @@ func (m *Manager) applyOneMutation(ctx context.Context, acct accounts.Account, w
 		if strings.EqualFold(rec.MailboxName, dest) {
 			return nil // already in Archive
 		}
-		return ws.MoveMessage(ctx, rec.MailboxName, uint32(rec.UID), dest, acct.SupportsMOVE)
+		return ws.MoveMessage(ctx, rec.MailboxName, uint32(rec.UIDValidity), uint32(rec.UID), dest, acct.SupportsMOVE)
 	case "unarchive":
 		if strings.EqualFold(rec.MailboxName, "INBOX") {
 			return nil // already in INBOX
 		}
-		return ws.MoveMessage(ctx, rec.MailboxName, uint32(rec.UID), "INBOX", acct.SupportsMOVE)
+		return ws.MoveMessage(ctx, rec.MailboxName, uint32(rec.UIDValidity), uint32(rec.UID), "INBOX", acct.SupportsMOVE)
 	default:
 		return permanentMutationError{fmt.Errorf("unknown remote mutation op %q", mut.Op)}
 	}

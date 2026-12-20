@@ -466,6 +466,51 @@ func (s *stubSendTransport) snapshot() ([]string, int) {
 	return append([]string(nil), s.sentFrom...), s.appended
 }
 
+func TestAmbiguousReplyRequiresExplicitFromConfirmation(t *testing.T) {
+	var svc *webmail.Service
+	h := kerneltest.Start(t, email.Module(), auth.Module(), webmail.Module(&svc))
+	svc.SetTestTransport(&stubSendTransport{}, time.Hour)
+	client := h.NewClient()
+	owner := authtest.SignIn(t, client, "me@example.org")
+	acct, err := svc.Accounts().Create(t.Context(), owner, accounts.CreateInput{
+		PrimaryEmail: "me@example.org", Password: "test", IMAPHost: "imap.example.org", IMAPPort: 993, SMTPHost: "smtp.example.org", SMTPPort: 465,
+	}, accounts.ProbeResult{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = svc.Store().UpsertCachedMessage(t.Context(), storage.CachedMessage{
+		LocalMsgID: "parent", OwnerID: owner, AccountID: acct.ID, SenderEmail: "person@example.org",
+		View: "inbox", DeliveredTo: acct.PrimaryEmail, AttributionConfidence: addresses.ConfidenceAmbiguous,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/?m=parent&reply=1", "/compose?reply=parent"} {
+		resp := client.Get(t, path)
+		body, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if !strings.Contains(string(body), `name="confirm_from"`) || strings.Contains(string(body), "Matched receiving address") {
+			t.Fatalf("missing confirmation at %s", path)
+		}
+	}
+	form := url.Values{"reply_to_msg_id": {"parent"}, "account_id": {acct.ID}, "from_address": {acct.PrimaryEmail}, "to": {"person@example.org"}, "body_text": {"keep this text"}}
+	resp := client.Post(t, "/mail/send", form)
+	body, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(string(body), "keep this text") {
+		t.Fatal("unconfirmed reply should return to editor")
+	}
+	if ops, err := svc.Store().ListActiveOutbound(t.Context(), owner); err != nil || len(ops) != 0 {
+		t.Fatal("unconfirmed reply was queued")
+	}
+	form.Set("confirm_from", "1")
+	resp = client.Post(t, "/mail/send", form)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("confirmed send status %d", resp.StatusCode)
+	}
+}
+
 func TestWebmailM2ReplyComposeDraftsUndoSendAndWriteback(t *testing.T) {
 	var svc *webmail.Service
 	h := kerneltest.Start(t,

@@ -188,6 +188,10 @@ type Draft struct {
 
 // SaveDraft inserts or updates a draft in durable.db.
 func (s *Store) SaveDraft(ctx context.Context, d Draft) error {
+	return s.Durable.Write(ctx, func(tx *sql.Tx) error { return saveDraftTx(ctx, tx, d) })
+}
+
+func saveDraftTx(ctx context.Context, tx *sql.Tx, d Draft) error {
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 	if d.ToJSON == "" {
 		d.ToJSON = "[]"
@@ -198,8 +202,7 @@ func (s *Store) SaveDraft(ctx context.Context, d Draft) error {
 	if d.BccJSON == "" {
 		d.BccJSON = "[]"
 	}
-	return s.Durable.Write(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `
+	_, err := tx.ExecContext(ctx, `
 			INSERT INTO drafts (
 				id, owner_id, account_id, from_address, to_json, cc_json, bcc_json,
 				subject, body_text, reply_to_msg_id, in_reply_to, references_hdr, revision, updated_at
@@ -218,10 +221,9 @@ func (s *Store) SaveDraft(ctx context.Context, d Draft) error {
 				revision = drafts.revision + 1,
 				updated_at = excluded.updated_at
 			WHERE drafts.owner_id = excluded.owner_id`,
-			d.ID, d.OwnerID, d.AccountID, d.FromAddress, d.ToJSON, d.CcJSON, d.BccJSON,
-			d.Subject, d.BodyText, d.ReplyToMsgID, d.InReplyTo, d.ReferencesHdr, max(1, d.Revision), now)
-		return err
-	})
+		d.ID, d.OwnerID, d.AccountID, d.FromAddress, d.ToJSON, d.CcJSON, d.BccJSON,
+		d.Subject, d.BodyText, d.ReplyToMsgID, d.InReplyTo, d.ReferencesHdr, max(1, d.Revision), now)
+	return err
 }
 
 // GetDraft fetches a draft scoped to ownerID.

@@ -56,7 +56,6 @@ templ mailDialogs(data pageData) {
 			</footer>
 		</div>
 	</dialog>
-
 	<!-- 2. Address details / sparse override editor modal -->
 	<dialog id="editAddressDialog" class="lb-dialog" aria-labelledby="editAddressTitle">
 		<form method="post" action="/mail/addresses/save" id="addressForm">
@@ -145,7 +144,6 @@ templ mailDialogs(data pageData) {
 			</footer>
 		</form>
 	</dialog>
-
 	<!-- 3. New senders screening dialog (1:1 mock #requestDialog) -->
 	<dialog id="requestDialog" class="lb-dialog" aria-labelledby="requestTitle" data-auto-open={ boolAttr(data.OpenDialog == "requests") }>
 		<header class="lb-dialog-head">
@@ -155,17 +153,10 @@ templ mailDialogs(data pageData) {
 			</div>
 			<button type="button" class="lb-square-button" data-close-dialog="requestDialog" aria-label="Close new senders">×</button>
 		</header>
-		<div class="lb-dialog-body">
-			if len(data.Screening) == 0 {
-				<div class="lb-empty-small">All done. No new senders waiting.</div>
-			} else {
-				for _, q := range data.Screening {
-					@screeningCard(q, data)
-				}
-			}
+		<div class="lb-dialog-body" id="screeningCards">
+			@screeningCards(data)
 		</div>
 	</dialog>
-
 	<!-- 4. Later reminder dialog (1:1 mock #laterDialog) -->
 	<dialog id="laterDialog" class="lb-dialog" aria-labelledby="laterTitle">
 		<header class="lb-dialog-head">
@@ -175,32 +166,52 @@ templ mailDialogs(data pageData) {
 			</div>
 			<button type="button" class="lb-square-button" data-close-dialog="laterDialog" aria-label="Close reminder">×</button>
 		</header>
-		if data.Selected != nil {
-			<div class="lb-dialog-body lb-later-choices">
-				<form method="post" action={ "/mail/messages/" + url.PathEscape(data.Selected.LocalMsgID) + "/later" }>
-					<input type="hidden" name="preset" value="tomorrow"/>
-					<input type="hidden" name="return_view" value={ data.View }/>
-					<input type="hidden" name="return_area" value={ data.Area }/>
-					<button type="submit" class="lb-secondary lb-later-btn">Tomorrow morning</button>
-				</form>
-				<form method="post" action={ "/mail/messages/" + url.PathEscape(data.Selected.LocalMsgID) + "/later" }>
-					<input type="hidden" name="preset" value="monday"/>
-					<input type="hidden" name="return_view" value={ data.View }/>
-					<input type="hidden" name="return_area" value={ data.Area }/>
-					<button type="submit" class="lb-secondary lb-later-btn">Monday morning</button>
-				</form>
-				<form method="post" action={ "/mail/messages/" + url.PathEscape(data.Selected.LocalMsgID) + "/later" }>
-					<input type="hidden" name="preset" value="none"/>
-					<input type="hidden" name="return_view" value={ data.View }/>
-					<input type="hidden" name="return_area" value={ data.Area }/>
-					<button type="submit" class="lb-secondary lb-later-btn">Keep in Later, without a reminder</button>
-				</form>
-				<p class="lb-dialog-notice">Returns to your inbox automatically when it’s time, even across restarts.</p>
-			</div>
-		}
+		<div id="laterChoices">
+			@laterChoices(data)
+		</div>
 	</dialog>
-
 	<!-- 5. Keyboard shortcuts dialog (1:1 mock #helpDialog) -->
+	@helpDialog()
+	@mailToasts(data)
+}
+
+templ screeningCards(data pageData) {
+	if len(data.Screening) == 0 {
+		<div class="lb-empty-small">All done. No new senders waiting.</div>
+	} else {
+		for _, q := range data.Screening {
+			@screeningCard(q, data)
+		}
+	}
+}
+
+templ laterChoices(data pageData) {
+	if data.Selected != nil {
+		<div class="lb-dialog-body lb-later-choices">
+			<form method="post" action={ "/mail/messages/" + url.PathEscape(data.Selected.LocalMsgID) + "/later" }>
+				<input type="hidden" name="preset" value="tomorrow"/>
+				<input type="hidden" name="return_view" value={ data.View }/>
+				<input type="hidden" name="return_area" value={ data.Area }/>
+				<button type="submit" class="lb-secondary lb-later-btn">Tomorrow morning</button>
+			</form>
+			<form method="post" action={ "/mail/messages/" + url.PathEscape(data.Selected.LocalMsgID) + "/later" }>
+				<input type="hidden" name="preset" value="monday"/>
+				<input type="hidden" name="return_view" value={ data.View }/>
+				<input type="hidden" name="return_area" value={ data.Area }/>
+				<button type="submit" class="lb-secondary lb-later-btn">Monday morning</button>
+			</form>
+			<form method="post" action={ "/mail/messages/" + url.PathEscape(data.Selected.LocalMsgID) + "/later" }>
+				<input type="hidden" name="preset" value="none"/>
+				<input type="hidden" name="return_view" value={ data.View }/>
+				<input type="hidden" name="return_area" value={ data.Area }/>
+				<button type="submit" class="lb-secondary lb-later-btn">Keep in Later, without a reminder</button>
+			</form>
+			<p class="lb-dialog-notice">Returns to your inbox automatically when it’s time, even across restarts.</p>
+		</div>
+	}
+}
+
+templ helpDialog() {
 	<dialog id="helpDialog" class="lb-dialog" aria-labelledby="helpTitle">
 		<header class="lb-dialog-head">
 			<div>
@@ -225,7 +236,9 @@ templ mailDialogs(data pageData) {
 			</p>
 		</div>
 	</dialog>
+}
 
+templ mailToasts(data pageData) {
 	<!-- Floating dark-ink toast bar (1:1 mock .toasts / .toast) -->
 	<div class="lb-toasts" id="toasts" aria-live="polite" aria-atomic="false">
 		if data.Toast != nil {
@@ -284,7 +297,8 @@ templ addressDrawerItem(r addresses.Rule, data pageData) {
 		<span class="lb-address-state">
 			{ primaryState }
 			if secondaryState != "" {
-				<br/>{ secondaryState }
+				<br/>
+				{ secondaryState }
 			}
 		</span>
 		<svg class="lb-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"></path></svg>

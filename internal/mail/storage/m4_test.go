@@ -270,11 +270,12 @@ func TestM4SQLiteAndMemoryFootprint(t *testing.T) {
 				acct = "acc-2"
 				area = "work"
 			}
-			if i%5 == 0 {
+			switch {
+			case i%5 == 0:
 				view = "reading"
-			} else if i%7 == 0 {
+			case i%7 == 0:
 				view = "receipts"
-			} else if i%3 == 0 {
+			case i%3 == 0:
 				view = "archive"
 			}
 			subj := fmt.Sprintf("Project update #%04d — quarterly architecture notes", i)

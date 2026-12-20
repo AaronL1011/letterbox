@@ -35,26 +35,61 @@ function initMailStream(): void {
 	const url = root.dataset.mailStream;
 	if (!url) return;
 
+	const list = document.getElementById("messageList");
+	const endpoint = list?.dataset.listUrl;
+	if (!list || !endpoint) return;
+
+	// EventSource advances Last-Event-ID on receipt, not on a successful
+	// render. Serialize requests and retry until the DOM reaches that cursor.
+	const marker = () => list.querySelector<HTMLElement>("[data-list-revision]");
+	const applied = () => Number(marker()?.dataset.listRevision ?? 0);
+	let wanted = applied();
+	let refreshing = false;
+	let retry = 0;
+	const refresh = async () => {
+		if (refreshing || applied() >= wanted) return;
+		refreshing = true;
+		const before = applied();
+		const target = new URL(endpoint, location.href);
+		const selected = list.querySelector<HTMLElement>('[data-message][aria-current="true"]');
+		const reply = document.querySelector<HTMLInputElement>('#replyBox [name="reply_to_msg_id"]');
+		target.searchParams.set("m", reply?.value ?? selected?.dataset.message ?? "");
+		target.searchParams.set("reader", marker()?.dataset.reader ?? "");
+		if (reply) target.searchParams.set("editing", "1");
+		try {
+			await htmx.ajax("GET", target.href, { source: list, target: list, swap: "innerHTML" });
+			initBodyFrames();
+		} catch {
+			// Network errors leave the old revision in place.
+		} finally {
+			refreshing = false;
+			if (applied() < wanted) {
+				retry = applied() > before ? 0 : Math.min(retry * 2 + 500, 15000);
+				window.setTimeout(refresh, retry);
+			} else {
+				retry = 0;
+			}
+		}
+	};
 	const source = new EventSource(url);
-	source.addEventListener("mail-changed", () => {
-		const htmx = (window as unknown as { htmx?: { trigger: (el: Element, ev: string) => void } })
-			.htmx;
-		if (!htmx) return;
-		const list = document.getElementById("messageList");
-		if (list) htmx.trigger(list, "letterbox:refresh");
-		const bar = document.getElementById("outboundBarSlot");
-		if (bar) htmx.trigger(bar, "letterbox:refresh");
+	source.addEventListener("mail-changed", (event) => {
+		const revision = Number(event.lastEventId);
+		if (!Number.isSafeInteger(revision)) return;
+		wanted = Math.max(wanted, revision);
+		void refresh();
 	});
 }
 
 function initBodyFrames(): void {
 	const frames = document.querySelectorAll<HTMLIFrameElement>("iframe.lb-body-frame");
 	for (const frame of frames) {
+		if (frame.dataset.sizing) continue;
+		frame.dataset.sizing = "true";
 		let observer: ResizeObserver | null = null;
 		const fit = () => {
 			try {
 				const doc = frame.contentDocument;
-				if (!doc || !doc.body) return;
+				if (!doc?.body) return;
 				const rectH = Math.ceil(doc.body.getBoundingClientRect().height);
 				const scrollH = Math.ceil(doc.body.scrollHeight);
 				const h = Math.max(rectH, scrollH, 32);
@@ -67,7 +102,7 @@ function initBodyFrames(): void {
 			fit();
 			try {
 				const doc = frame.contentDocument;
-				if (!doc || !doc.body) return;
+				if (!doc?.body) return;
 				observer?.disconnect();
 				if (typeof ResizeObserver !== "undefined") {
 					observer = new ResizeObserver(fit);
@@ -249,7 +284,7 @@ function initDialogs(): void {
 	const copyBtn = document.getElementById("copyAddressButton");
 	copyBtn?.addEventListener("click", async () => {
 		const emailInput = document.getElementById("addrEmail") as HTMLInputElement | null;
-		if (!emailInput || !emailInput.value) return;
+		if (!emailInput?.value) return;
 		try {
 			if (!navigator.clipboard) throw new Error("Clipboard unavailable");
 			await navigator.clipboard.writeText(emailInput.value);
@@ -391,9 +426,10 @@ function initKeyboardShortcuts(): void {
 				curIdx === -1
 					? 0
 					: Math.max(0, Math.min(rows.length - 1, curIdx + (e.key === "j" ? 1 : -1)));
-			if (nextIdx !== curIdx) {
+			const next = rows[nextIdx];
+			if (next && nextIdx !== curIdx) {
 				e.preventDefault();
-				window.location.href = rows[nextIdx].href;
+				window.location.href = next.href;
 			}
 			return;
 		}

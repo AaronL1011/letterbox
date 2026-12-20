@@ -139,9 +139,10 @@ func (s *Service) Lookup(ctx context.Context, email string) (Result, error) {
 			if ac.Provider != "" {
 				res.Provider = ac.Provider
 			}
-			if res.Source == "none" {
+			switch res.Source {
+			case "none":
 				res.Source = "autoconfig"
-			} else if res.Source == "srv" {
+			case "srv":
 				res.Source = "srv+autoconfig"
 			}
 		}

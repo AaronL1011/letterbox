@@ -39,9 +39,7 @@ templ mailShell(data pageData) {
 						>
 							@navIcon(v.Key)
 							<span>{ v.Title }</span>
-							if n := data.ViewCounts[v.Key]; n > 0 {
-								<span class="lb-nav-count">{ fmt.Sprintf("%d", n) }</span>
-							}
+							@navCount(v.Key, data.ViewCounts[v.Key])
 						</a>
 					}
 				</nav>
@@ -114,12 +112,7 @@ templ mailShell(data pageData) {
 						</button>
 					</div>
 				</header>
-				<div
-					id="outboundBarSlot"
-					hx-get="/mail/outbound/bar"
-					hx-trigger="letterbox:refresh"
-					hx-swap="innerHTML"
-				>
+				<div id="outboundBarSlot">
 					@outboundBar(data.OutboundOps, mailURL(data.View, data.Area, data.Query, ""))
 				</div>
 				if data.ErrorMsg != "" {
@@ -137,22 +130,12 @@ templ mailShell(data pageData) {
 									{ data.ViewTitle }
 								}
 							</strong>
-							<span>
-								if data.View == "drafts" && data.Query == "" {
-									{ fmt.Sprintf("%d drafts", len(data.Drafts)) }
-								} else if len(data.Messages) == 1 {
-									1 message
-								} else {
-									{ fmt.Sprintf("%d messages", len(data.Messages)) }
-								}
-							</span>
+							<span id="listTotal">@listTotal(data)</span>
 						</div>
 						<div
 							class="lb-list-scroll"
 							id="messageList"
-							hx-get={ fmt.Sprintf("/mail/list?view=%s&area=%s&q=%s", url.QueryEscape(data.View), url.QueryEscape(data.Area), url.QueryEscape(data.Query)) }
-							hx-trigger="letterbox:refresh"
-							hx-swap="innerHTML"
+							data-list-url={ fmt.Sprintf("/mail/list?view=%s&area=%s&q=%s", url.QueryEscape(data.View), url.QueryEscape(data.Area), url.QueryEscape(data.Query)) }
 						>
 							@messageList(data)
 						</div>
@@ -167,7 +150,34 @@ templ mailShell(data pageData) {
 	}
 }
 
+templ navCount(key string, n int) {
+	<span id={ "count-" + key } class="lb-nav-count" hidden?={ n == 0 }>
+		if n > 0 {
+			{ fmt.Sprintf("%d", n) }
+		}
+	</span>
+}
+
+templ listTotal(data pageData) {
+	if data.View == "drafts" && data.Query == "" {
+		{ fmt.Sprintf("%d drafts", len(data.Drafts)) }
+	} else if len(data.Messages) == 1 {
+		1 message
+	} else {
+		{ fmt.Sprintf("%d messages", len(data.Messages)) }
+	}
+}
+
+func readerStamp(data pageData) string {
+	m := data.Selected
+	if m == nil {
+		return ""
+	}
+	return fmt.Sprintf("%s:%s:%t:%s:%t", m.LocalMsgID, m.View, m.Unread, m.MatchedRuleID, data.SelectedAllowImages)
+}
+
 templ messageList(data pageData) {
+	<span hidden data-list-revision={ fmt.Sprint(data.Revision) } data-reader={ readerStamp(data) }></span>
 	if data.View == "drafts" && data.Query == "" {
 		if len(data.Drafts) == 0 {
 			<div class="lb-empty-small">
@@ -263,9 +273,7 @@ templ messageReader(data pageData) {
 			</div>
 		</div>
 	} else {
-		{{
-			addrMeta := buildAddressMetaForMessage(*data.Selected, data.Rules, data.AccountByID)
-		}}
+		{{ addrMeta := buildAddressMetaForMessage(*data.Selected, data.Rules, data.AccountByID) }}
 		<div class="lb-reader-tools">
 			<div class="lb-tools-left">
 				<a
@@ -407,7 +415,6 @@ templ messageReader(data pageData) {
 						<time class="lb-message-date">{ formatFullTime(data.Selected.ReceivedAt) }</time>
 					</div>
 				}
-
 				<iframe
 					class="lb-body-frame"
 					title="Message body"
@@ -415,7 +422,6 @@ templ messageReader(data pageData) {
 					sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
 					src={ "/mail/messages/" + url.PathEscape(data.Selected.LocalMsgID) + "/body" }
 				></iframe>
-
 				if len(data.Attachments) > 0 {
 					<div class="lb-attachments" aria-label="Attachments">
 						for _, att := range data.Attachments {
@@ -432,7 +438,6 @@ templ messageReader(data pageData) {
 						}
 					</div>
 				}
-
 				if data.Selected.View == "later" {
 					<div class="lb-inline-info">
 						if data.Selected.DeferLabel != "" {
@@ -442,7 +447,6 @@ templ messageReader(data pageData) {
 						}
 					</div>
 				}
-
 				if !data.Selected.IsSent && data.Reply != nil {
 					if data.ShowReply {
 						@inlineReplyBox(*data.Reply, data.SendOptions, replyURL(data.View, data.Area, data.Query, data.Selected.LocalMsgID))
@@ -457,7 +461,9 @@ templ messageReader(data pageData) {
 								<span>Reply</span>
 							</a>
 							<div class="lb-reply-context">
-								if data.Reply.IdentityMatched {
+								if data.Reply.Ambiguous {
+									Receiving address unclear · confirm your From address before sending
+								} else if data.Reply.IdentityMatched {
 									You’ll reply from<strong>{ data.Reply.FromLabel }</strong>
 								} else {
 									Receive-only alias · replies use<strong>{ data.Reply.FromLabel }</strong>
@@ -466,7 +472,6 @@ templ messageReader(data pageData) {
 						</div>
 					}
 				}
-
 				<div class="lb-privacy-note">
 					@navIcon("lock")
 					if data.Selected.BlockedRemoteImages > 0 && !data.SelectedAllowImages {
@@ -554,12 +559,25 @@ templ letterboxMark(mark markState) {
 	</picture>
 }
 
-// Refresh both marks alongside the live list, without replaying the entrance.
-templ listRefresh(data pageData) {
+// Refresh dependent fragments from one page read. Preserve the open letter
+// (especially an active reply editor) when unrelated messages arrive.
+templ listRefresh(data pageData, replaceReader bool) {
 	@messageList(data)
-	<span hx-swap-oob="innerHTML:.lb-brand-mark, #mobileMenu">
+	<hx-partial hx-target=".lb-brand-mark, #mobileMenu" hx-swap="innerHTML">
 		@letterboxMark(markState{HasMail: data.Mark.HasMail})
-	</span>
+	</hx-partial>
+	<hx-partial hx-target="#listTotal" hx-swap="innerHTML">@listTotal(data)</hx-partial>
+	for _, v := range navViews {
+		<hx-partial hx-target={ "#count-" + v.Key } hx-swap="outerHTML">@navCount(v.Key, data.ViewCounts[v.Key])</hx-partial>
+	}
+	<hx-partial hx-target="#screeningCards" hx-swap="innerHTML">@screeningCards(data)</hx-partial>
+	<hx-partial hx-target="#outboundBarSlot" hx-swap="innerHTML">@outboundBar(data.OutboundOps, mailURL(data.View, data.Area, data.Query, ""))</hx-partial>
+	if replaceReader {
+		<hx-partial hx-target="#reader" hx-swap="innerHTML">@messageReader(data)</hx-partial>
+		<hx-partial hx-target="#laterChoices" hx-swap="innerHTML">@laterChoices(data)</hx-partial>
+	} else if data.Selected != nil {
+		<hx-partial hx-target=".lb-reader-position" hx-swap="textContent">{ fmt.Sprintf("%d of %d", data.SelectedIndex+1, len(data.Messages)) }</hx-partial>
+	}
 }
 
 func boolPageAttr(b bool) string {

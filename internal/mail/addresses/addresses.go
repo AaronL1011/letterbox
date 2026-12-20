@@ -66,6 +66,12 @@ type Rule struct {
 	Signature             string
 }
 
+// CanSend distinguishes a configured identity from a legacy rule that only
+// selected the identity policy without provisioning the credential.
+func (r Rule) CanSend() bool {
+	return r.SendPolicy == SendViaMailbox || (r.SendPolicy == SendViaIdentity && r.SendSecretRef != "")
+}
+
 // Attribution is the deterministic result of attributing a message within a receiving account.
 type Attribution struct {
 	DeliveredTo string
@@ -576,7 +582,7 @@ func ResolveReplyIdentity(rules []Rule, attr Attribution, primaryEmail string) R
 	primaryEmail = strings.ToLower(strings.TrimSpace(primaryEmail))
 	r := attr.Rule
 
-	if r.SendPolicy != SendDisabled && attr.DeliveredTo != "" {
+	if r.CanSend() && attr.DeliveredTo != "" {
 		return ReplyChoice{
 			FromAddress:       attr.DeliveredTo,
 			SendPolicy:        r.SendPolicy,
@@ -592,7 +598,7 @@ func ResolveReplyIdentity(rules []Rule, attr Attribution, primaryEmail string) R
 	fallbackSecret := ""
 	if r.FallbackSendAddressID != "" {
 		for _, cand := range rules {
-			if cand.ID == r.FallbackSendAddressID && cand.SendPolicy != SendDisabled && cand.MatchKind == MatchExact {
+			if cand.ID == r.FallbackSendAddressID && cand.CanSend() && cand.MatchKind == MatchExact {
 				fallbackEmail = cand.Pattern
 				fallbackPolicy = cand.SendPolicy
 				fallbackSecret = cand.SendSecretRef

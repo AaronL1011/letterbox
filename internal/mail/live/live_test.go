@@ -22,6 +22,44 @@ func startBus(t *testing.T) *bus.Bus {
 	return b
 }
 
+func TestSubscriberNeverRegressesOrDropsFinalRevision(t *testing.T) {
+	b := startBus(t)
+	broker := live.New(b.Conn)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	ch, err := broker.Subscribe(ctx, "owner", 10, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Race the catch-up cursor with reordered and duplicate publications.
+	for _, rev := range []uint64{9, 11, 14, 12, 14, 16} {
+		if err := broker.Publish(live.Signal{OwnerID: "owner", Revision: rev}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	deadline := time.After(3 * time.Second)
+	for seen := uint64(10); seen != 16; {
+		select {
+		case sig := <-ch:
+			if sig.Revision <= seen {
+				t.Fatalf("cursor regressed from %d to %d", seen, sig.Revision)
+			}
+			seen = sig.Revision
+		case <-deadline:
+			t.Fatal("final revision did not arrive")
+		}
+	}
+	cancel()
+	select {
+	case _, ok := <-ch:
+		if ok {
+			t.Fatal("unexpected signal after cancellation")
+		}
+	case <-deadline:
+		t.Fatal("subscription did not close")
+	}
+}
+
 func TestBrokerOwnerIsolationAndReconnectRecovery(t *testing.T) {
 	b := startBus(t)
 	broker := live.New(b.Conn)

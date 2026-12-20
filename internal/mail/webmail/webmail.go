@@ -344,6 +344,12 @@ func (s *Service) buildPageData(r *http.Request) (pageData, error) {
 	p, _ := identity.From(ctx)
 	ownerID := p.Actor
 
+	// Sample before reading any part of the page. Concurrent commits can
+	// cause a redundant refresh, but never stamp old content with a new ID.
+	rev, err := s.store.CacheRevision(ctx, ownerID)
+	if err != nil {
+		return pageData{}, err
+	}
 	areas, err := s.addrs.EnsureDefaultAreas(ctx, ownerID)
 	if err != nil {
 		return pageData{}, err
@@ -377,8 +383,9 @@ func (s *Service) buildPageData(r *http.Request) (pageData, error) {
 	if err != nil {
 		return pageData{}, err
 	}
-	if draftCount, dErr := s.store.CountDrafts(ctx, ownerID); dErr == nil && draftCount > 0 {
-		counts["drafts"] = draftCount
+	counts["drafts"], err = s.store.CountDrafts(ctx, ownerID)
+	if err != nil {
+		return pageData{}, err
 	}
 	ids, err := s.sendMgr.Identities(ctx, ownerID)
 	if err != nil {
@@ -389,9 +396,11 @@ func (s *Service) buildPageData(r *http.Request) (pageData, error) {
 	for _, a := range accts {
 		acctByID[a.ID] = a
 	}
-	screening, _ := s.store.ListScreeningMessages(ctx, ownerID, area)
-	outboundOps, _ := s.store.ListActiveOutbound(ctx, ownerID)
-	rev, err := s.store.CacheRevision(ctx, ownerID)
+	screening, err := s.store.ListScreeningMessages(ctx, ownerID, area)
+	if err != nil {
+		return pageData{}, err
+	}
+	outboundOps, err := s.store.ListActiveOutbound(ctx, ownerID)
 	if err != nil {
 		return pageData{}, err
 	}
@@ -405,7 +414,7 @@ func (s *Service) buildPageData(r *http.Request) (pageData, error) {
 			break
 		}
 	}
-	if selected == nil && len(msgs) > 0 {
+	if selected == nil && len(msgs) > 0 && r.URL.Query().Get("editing") != "1" {
 		selected = &msgs[0]
 		selectedIdx = 0
 	}
@@ -483,7 +492,8 @@ func (s *Service) listPartial(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, err)
 		return
 	}
-	httpx.Render(w, r, http.StatusOK, listRefresh(data))
+	replaceReader := r.URL.Query().Get("editing") != "1" && r.URL.Query().Get("reader") != readerStamp(data)
+	httpx.Render(w, r, http.StatusOK, listRefresh(data, replaceReader))
 }
 
 func (s *Service) messageBody(w http.ResponseWriter, r *http.Request) {
@@ -862,13 +872,20 @@ func (s *Service) saveAddressRule(w http.ResponseWriter, r *http.Request) {
 		ScreenNewSenders:   r.FormValue("screen_new_senders") == "1",
 		SendPolicy:         strings.TrimSpace(r.FormValue("send_policy")),
 	}
+	if rule.SendPolicy == addresses.SendViaIdentity {
+		http.Redirect(w, r, "/setup?err="+url.QueryEscape("Dedicated SMTP requires a configured identity. Choose receive-only or send via mailbox."), http.StatusSeeOther)
+		return
+	}
 	saved, err := s.addrs.UpsertRule(r.Context(), rule)
 	if err != nil {
 		http.Redirect(w, r, "/setup?err="+url.QueryEscape(err.Error()), http.StatusSeeOther)
 		return
 	}
 	// Immediately re-attribute synced messages for this account so new rules take effect right away.
-	_, _ = s.syncMgr.ReattributeAccount(r.Context(), p.Actor, saved.AccountID)
+	if _, err := s.syncMgr.ReattributeAccount(r.Context(), p.Actor, saved.AccountID); err != nil {
+		http.Redirect(w, r, "/setup?err="+url.QueryEscape("Rule saved, but existing messages could not all be updated. Save the address again to retry."), http.StatusSeeOther)
+		return
+	}
 	http.Redirect(w, r, "/setup?notice="+url.QueryEscape("Saved rule for "+saved.Pattern+"."), http.StatusSeeOther)
 }
 
@@ -884,7 +901,10 @@ func (s *Service) deleteAddressRule(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/setup?err="+url.QueryEscape(err.Error()), http.StatusSeeOther)
 		return
 	}
-	_, _ = s.syncMgr.ReattributeAccount(r.Context(), p.Actor, rule.AccountID)
+	if _, err := s.syncMgr.ReattributeAccount(r.Context(), p.Actor, rule.AccountID); err != nil {
+		http.Redirect(w, r, "/setup?err="+url.QueryEscape("Rule removed, but some existing messages could not be updated."), http.StatusSeeOther)
+		return
+	}
 	http.Redirect(w, r, "/setup?notice="+url.QueryEscape("Removed rule "+rule.Pattern+"."), http.StatusSeeOther)
 }
 

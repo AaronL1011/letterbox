@@ -38,6 +38,8 @@ type composeFormState struct {
 	IdentityMatched   bool
 	IdentityNotice    string
 	NeedsConfirmation bool
+	Ambiguous         bool
+	Inferred          bool
 	ReturnURL         string
 }
 
@@ -93,7 +95,8 @@ func (s *Service) buildReplyForm(ctx context.Context, ownerID string, msg storag
 		ReplyToMsgID:    msg.LocalMsgID,
 		InReplyTo:       msg.RFCMessageID,
 		ReferencesHdr:   strings.TrimSpace(strings.Join(filterEmpty(msg.ReferencesHdr, msg.RFCMessageID), " ")),
-		IdentityMatched: true,
+		Ambiguous:       msg.AttributionConfidence == addresses.ConfidenceAmbiguous,
+		Inferred:        msg.AttributionConfidence == addresses.ConfidenceHeaderInferred,
 	}
 
 	for _, acct := range ids.Accounts {
@@ -185,6 +188,7 @@ func (s *Service) composePage(w http.ResponseWriter, r *http.Request) {
 			form.Subject = d.Subject
 			form.BodyText = d.BodyText
 			form.ReplyToMsgID = d.ReplyToMsgID
+			form.NeedsConfirmation = s.replyNeedsConfirmation(ctx, ownerID, d.ReplyToMsgID)
 			form.InReplyTo = d.InReplyTo
 			form.ReferencesHdr = d.ReferencesHdr
 		}
@@ -267,6 +271,20 @@ func (s *Service) deleteDraft(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/?view=drafts&notice="+url.QueryEscape("Draft discarded."), http.StatusSeeOther)
 }
 
+// Re-check on submission as well as in the editor: a rule can change while
+// the user is replying. If the original disappeared, ask rather than guess.
+func (s *Service) replyNeedsConfirmation(ctx context.Context, ownerID, parent string) bool {
+	if parent == "" {
+		return false
+	}
+	msg, err := s.store.GetMessage(ctx, ownerID, parent)
+	if err != nil || msg.AttributionConfidence == addresses.ConfidenceAmbiguous {
+		return true
+	}
+	rule, err := s.addrs.GetRule(ctx, ownerID, msg.MatchedRuleID)
+	return err != nil || !rule.CanSend()
+}
+
 func (s *Service) sendMail(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "invalid form", http.StatusBadRequest)
@@ -289,25 +307,33 @@ func (s *Service) sendMail(w http.ResponseWriter, r *http.Request) {
 		InReplyTo:     strings.TrimSpace(r.FormValue("in_reply_to")),
 		ReferencesHdr: strings.TrimSpace(r.FormValue("references_hdr")),
 	}
-	if _, err := s.sendMgr.QueueSend(ctx, ownerID, in); err != nil {
+	confirm := s.replyNeedsConfirmation(ctx, ownerID, in.ReplyToMsgID)
+	var err error
+	if confirm && r.PostFormValue("confirm_from") != "1" {
+		err = errors.New("confirm the From address before sending this reply")
+	} else {
+		_, err = s.sendMgr.QueueSend(ctx, ownerID, in)
+	}
+	if err != nil {
 		// Re-render compose with exact validation/authorization error so nothing typed is lost!
 		ids, _ := s.sendMgr.Identities(ctx, ownerID)
 		opts := ids.Options(in.AccountID)
 		httpx.Render(w, r, http.StatusUnprocessableEntity, composePageView(composePageData{
 			Form: composeFormState{
-				DraftID:       in.DraftID,
-				AccountID:     in.AccountID,
-				FromAddress:   in.FromAddress,
-				FromLabel:     ids.Label(in.AccountID, in.FromAddress),
-				ToRaw:         in.ToRaw,
-				CcRaw:         in.CcRaw,
-				BccRaw:        in.BccRaw,
-				Subject:       in.Subject,
-				BodyText:      in.BodyText,
-				ReplyToMsgID:  in.ReplyToMsgID,
-				InReplyTo:     in.InReplyTo,
-				ReferencesHdr: in.ReferencesHdr,
-				ReturnURL:     safeReturnPath(r.FormValue("return_url")),
+				NeedsConfirmation: confirm,
+				DraftID:           in.DraftID,
+				AccountID:         in.AccountID,
+				FromAddress:       in.FromAddress,
+				FromLabel:         ids.Label(in.AccountID, in.FromAddress),
+				ToRaw:             in.ToRaw,
+				CcRaw:             in.CcRaw,
+				BccRaw:            in.BccRaw,
+				Subject:           in.Subject,
+				BodyText:          in.BodyText,
+				ReplyToMsgID:      in.ReplyToMsgID,
+				InReplyTo:         in.InReplyTo,
+				ReferencesHdr:     in.ReferencesHdr,
+				ReturnURL:         safeReturnPath(r.FormValue("return_url")),
 			},
 			SendOptions: opts,
 			ErrorMsg:    err.Error(),

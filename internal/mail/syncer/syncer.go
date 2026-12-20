@@ -267,7 +267,13 @@ func (m *Manager) runSessionLoop(ctx context.Context, acct accounts.Account, ses
 		if _, err := sess.Select(ctx, "INBOX"); err != nil {
 			return fmt.Errorf("select INBOX for idle: %w", err)
 		}
-		if err := sess.Idle(ctx, m.idleWait, wakeCh); err != nil {
+		wait := m.idleWait
+		if next, ok, err := m.store.NextRemoteRetry(ctx, acct.ID); err != nil {
+			return err
+		} else if ok {
+			wait = min(wait, max(time.Until(next), time.Second))
+		}
+		if err := sess.Idle(ctx, wait, wakeCh); err != nil {
 			return err
 		}
 	}
@@ -303,14 +309,6 @@ type folderTarget struct {
 }
 
 func (m *Manager) syncWithSession(ctx context.Context, acct accounts.Account, sess Session) (int, error) {
-	// Apply queued explicit user writebacks (Read/Unread, Archive/Unarchive) before reconciling upstream state.
-	m.drainRemoteMutations(ctx, acct, sess)
-
-	rules, err := m.addrs.ListRulesByAccount(ctx, acct.OwnerID, acct.ID)
-	if err != nil {
-		return 0, fmt.Errorf("load address rules: %w", err)
-	}
-
 	targets := []folderTarget{
 		{name: "INBOX", specialUse: "inbox", required: true},
 	}
@@ -321,11 +319,34 @@ func (m *Manager) syncWithSession(ctx context.Context, acct accounts.Account, se
 		targets = append(targets, folderTarget{name: acct.ArchiveMailbox, specialUse: "archive", required: false})
 	}
 
+	pass := &syncPass{manager: m, account: acct}
+	if err := pass.scan(ctx, sess, targets); err != nil {
+		return 0, err
+	}
+	rescan, err := pass.drainRemoteMutations(ctx, sess)
+	if err != nil {
+		return 0, err
+	}
+	if rescan {
+		if err := pass.scan(ctx, sess, targets); err != nil {
+			return 0, err
+		}
+	}
+	if err := pass.loadPendingFlags(ctx); err != nil {
+		return 0, err
+	}
+	rules, err := m.addrs.ListRulesByAccount(ctx, acct.OwnerID, acct.ID)
+	if err != nil {
+		return 0, fmt.Errorf("load address rules: %w", err)
+	}
+	defer pass.publish()
 	totalChanges := 0
-	affectedViews := make(map[string]struct{})
-
 	for _, t := range targets {
-		n, views, err := m.syncMailbox(ctx, acct, rules, sess, t)
+		if _, ok := pass.folders[t.name]; !ok {
+			continue
+		}
+		n, err := m.syncMailbox(ctx, pass, rules, sess, t)
+		totalChanges += n
 		if err != nil {
 			if !t.required {
 				m.log.Debug("syncer: optional mailbox skipped", "account", acct.PrimaryEmail, "mailbox", t.name, "err", err)
@@ -333,34 +354,17 @@ func (m *Manager) syncWithSession(ctx context.Context, acct accounts.Account, se
 			}
 			return totalChanges, fmt.Errorf("sync %s: %w", t.name, err)
 		}
-		totalChanges += n
-		for _, v := range views {
-			affectedViews[v] = struct{}{}
-		}
 	}
-
+	// Initial downloads can overlap an address edit. The edit's re-attribution
+	// only saw rows present at that point; include any late arrivals as well.
 	if totalChanges > 0 {
-		var rev uint64
-		if err := m.store.Cache().Write(ctx, func(tx *sql.Tx) error {
-			var err error
-			rev, err = m.store.BumpCacheRevisionTx(ctx, tx, acct.OwnerID)
-			return err
-		}); err != nil {
+		current, err := m.addrs.ListRulesByAccount(ctx, acct.OwnerID, acct.ID)
+		if err != nil {
 			return totalChanges, err
 		}
-		// Strictly post-commit invalidation via embedded NATS -> SSE.
-		if m.broker != nil {
-			viewList := make([]string, 0, len(affectedViews))
-			for v := range affectedViews {
-				viewList = append(viewList, v)
-			}
-			slices.Sort(viewList)
-			_ = m.broker.Publish(live.Signal{
-				OwnerID:   acct.OwnerID,
-				AccountID: acct.ID,
-				Revision:  rev,
-				Views:     viewList,
-			})
+		if !slices.Equal(current, rules) {
+			_, err = m.ReattributeAccount(ctx, acct.OwnerID, acct.ID)
+			return totalChanges, err
 		}
 	}
 	return totalChanges, nil
@@ -368,18 +372,20 @@ func (m *Manager) syncWithSession(ctx context.Context, acct accounts.Account, se
 
 func (m *Manager) syncMailbox(
 	ctx context.Context,
-	acct accounts.Account,
+	pass *syncPass,
 	rules []addresses.Rule,
 	sess Session,
 	target folderTarget,
-) (int, []string, error) {
+) (int, error) {
+	acct := pass.account
+	observed := pass.folders[target.name]
+	allUIDs := observed.uids
 	meta, err := sess.Select(ctx, target.name)
 	if err != nil {
-		return 0, nil, err
+		return 0, err
 	}
-	allUIDs, err := sess.SearchAllUIDs(ctx)
-	if err != nil {
-		return 0, nil, err
+	if meta.UIDValidity != observed.meta.UIDValidity {
+		return 0, errUIDValidityChanged
 	}
 
 	mailboxID := fmt.Sprintf("mb_%s_%s", acct.ID, shortHash(target.name))
@@ -404,8 +410,8 @@ func (m *Manager) syncMailbox(
 		}
 		rows, qErr := tx.QueryContext(ctx,
 			`SELECT uid, local_msg_id FROM message_memberships
-			 WHERE owner_id = ? AND account_id = ? AND mailbox_id = ?`,
-			acct.OwnerID, acct.ID, mailboxID,
+			 WHERE owner_id = ? AND account_id = ? AND mailbox_id = ? AND uidvalidity = ?`,
+			acct.OwnerID, acct.ID, mailboxID, meta.UIDValidity,
 		)
 		if qErr != nil {
 			return qErr
@@ -422,34 +428,15 @@ func (m *Manager) syncMailbox(
 		return rows.Err()
 	})
 	if err != nil {
-		return 0, nil, err
+		return 0, err
 	}
 
 	changes := 0
-	viewsMap := make(map[string]struct{})
-
-	// Handle UIDVALIDITY reset cleanly: purge stale memberships for this mailbox only;
-	// durable identity_ledger keeps local_msg_ids alive via RFC Message-ID matching.
-	if prevUIDValidity != 0 && prevUIDValidity != meta.UIDValidity {
-		m.log.Info("syncer: uidvalidity changed, resetting mailbox memberships",
-			"account", acct.PrimaryEmail, "mailbox", target.name, "old", prevUIDValidity, "new", meta.UIDValidity)
-		if err := m.store.Cache().Write(ctx, func(tx *sql.Tx) error {
-			_, err := tx.ExecContext(ctx,
-				`DELETE FROM message_memberships WHERE owner_id = ? AND account_id = ? AND mailbox_id = ?`,
-				acct.OwnerID, acct.ID, mailboxID,
-			)
-			return err
-		}); err != nil {
-			return 0, nil, err
-		}
-		knownUIDs = make(map[uint32]string)
-		prevLastUID = 0
-		changes++
-	}
+	reset := prevUIDValidity != 0 && prevUIDValidity != meta.UIDValidity
 
 	// Bound initial window to the most recent m.initMax messages when starting fresh.
 	windowUIDs := allUIDs
-	if prevLastUID == 0 && len(windowUIDs) > m.initMax {
+	if !reset && prevLastUID == 0 && len(windowUIDs) > m.initMax {
 		windowUIDs = windowUIDs[len(windowUIDs)-m.initMax:]
 	}
 
@@ -466,11 +453,10 @@ func (m *Manager) syncMailbox(
 		}
 	}
 	if len(expungedUIDs) > 0 {
-		if err := m.handleExpunges(ctx, acct.OwnerID, acct.ID, mailboxID, expungedUIDs, knownUIDs); err != nil {
-			return changes, nil, err
+		if err := pass.removeMemberships(ctx, mailboxID, meta.UIDValidity, expungedUIDs); err != nil {
+			return changes, err
 		}
 		changes += len(expungedUIDs)
-		viewsMap[target.specialUse] = struct{}{}
 		for _, u := range expungedUIDs {
 			delete(knownUIDs, u)
 		}
@@ -488,16 +474,17 @@ func (m *Manager) syncMailbox(
 		batch := missingUIDs[i:end]
 		fetched, err := sess.FetchMessages(ctx, batch)
 		if err != nil {
-			return changes, nil, fmt.Errorf("fetch batch: %w", err)
+			return changes, fmt.Errorf("fetch batch: %w", err)
 		}
 		for _, rm := range fetched {
-			view, err := m.ingestMessage(ctx, acct, rules, target, mailboxID, meta.UIDValidity, rm)
-			if err != nil {
+			if err := m.ingestMessage(ctx, pass, rules, target, mailboxID, meta.UIDValidity, rm); err != nil {
+				if !errors.Is(err, errMalformed) {
+					return changes, err
+				}
 				m.log.Warn("syncer: skip malformed message", "account", acct.PrimaryEmail, "uid", rm.UID, "err", err)
 				continue
 			}
 			changes++
-			viewsMap[view] = struct{}{}
 		}
 	}
 
@@ -509,13 +496,22 @@ func (m *Manager) syncMailbox(
 		}
 		slices.Sort(existingList)
 		snaps, err := sess.FetchFlags(ctx, existingList)
-		if err == nil {
-			flagUpdates, err := m.reconcileFlags(ctx, acct.OwnerID, acct.ID, mailboxID, meta.UIDValidity, snaps, knownUIDs)
-			if err == nil && flagUpdates > 0 {
-				changes += flagUpdates
-				viewsMap[target.specialUse] = struct{}{}
-			}
+		if err != nil {
+			return changes, err
 		}
+		flagUpdates, err := pass.reconcileFlags(ctx, mailboxID, meta.UIDValidity, snaps, knownUIDs)
+		if err != nil {
+			return changes, err
+		}
+		changes += flagUpdates
+	}
+
+	// Only retire old generations once the replacement inventory was fetched.
+	if reset {
+		if err := pass.removeMemberships(ctx, mailboxID, meta.UIDValidity, nil); err != nil {
+			return changes, err
+		}
+		changes++
 	}
 
 	// 4. Persist mailbox checkpoint.
@@ -537,42 +533,40 @@ func (m *Manager) syncMailbox(
 		)
 		return err
 	}); err != nil {
-		return changes, nil, err
+		return changes, err
 	}
-
-	views := make([]string, 0, len(viewsMap))
-	for v := range viewsMap {
-		views = append(views, v)
-	}
-	return changes, views, nil
+	return changes, nil
 }
+
+var errMalformed = errors.New("malformed message")
 
 func (m *Manager) ingestMessage(
 	ctx context.Context,
-	acct accounts.Account,
+	pass *syncPass,
 	rules []addresses.Rule,
 	target folderTarget,
 	mailboxID string,
 	uidValidity uint32,
 	rm RemoteMessage,
-) (string, error) {
+) error {
+	acct := pass.account
 	if len(rm.Raw) == 0 {
-		return "", errors.New("empty raw body")
+		return fmt.Errorf("%w: empty raw body", errMalformed)
 	}
 	rawBlobHash, err := m.store.PutBlob(ctx, acct.OwnerID, "message/rfc822", rm.Raw)
 	if err != nil {
-		return "", fmt.Errorf("store raw eml: %w", err)
+		return fmt.Errorf("store raw eml: %w", err)
 	}
 
 	parsed, err := mimeparse.Parse(rm.Raw)
 	if err != nil {
-		return "", fmt.Errorf("parse mime: %w", err)
+		return fmt.Errorf("%w: %w", errMalformed, err)
 	}
 
 	// Resolve stable local_msg_id from durable identity_ledger (reusing existing ID on UIDVALIDITY reset or cross-folder move).
-	localMsgID, err := m.resolveLocalMsgID(ctx, acct.OwnerID, acct.ID, parsed.MessageID, target.name, int64(uidValidity), int64(rm.UID))
+	localMsgID, err := pass.resolveLocalMsgID(ctx, parsed.MessageID, target.name, uidValidity, rm.UID)
 	if err != nil {
-		return "", err
+		return err
 	}
 
 	// Store attachments and inline CID parts in owner-scoped content-addressed blobs.
@@ -643,16 +637,16 @@ func (m *Manager) ingestMessage(
 	}
 
 	convID := computeConversationID(parsed.MessageID, parsed.InReplyTo, parsed.References, localMsgID)
-	unread := !hasFlag(rm.Flags, `\Seen`)
+	unread := pass.unread(localMsgID, rm.Flags)
 	flagsJSON, _ := json.Marshal(rm.Flags)
 
 	// Record durable identity ledger mapping.
 	if err := m.store.RecordIdentity(ctx, localMsgID, acct.OwnerID, acct.ID, parsed.MessageID, target.name, int64(uidValidity), int64(rm.UID)); err != nil {
-		return "", err
+		return err
 	}
 
 	// Commit message, membership, and attachments in one cache transaction.
-	err = m.store.Cache().Write(ctx, func(tx *sql.Tx) error {
+	return pass.write(ctx, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `
 			INSERT INTO messages (
 				local_msg_id, owner_id, account_id, conversation_id, rfc_message_id, in_reply_to,
@@ -663,6 +657,13 @@ func (m *Manager) ingestMessage(
 				defer_until, defer_label, sender_review_state
 			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(local_msg_id) DO UPDATE SET
+				conversation_id = excluded.conversation_id, in_reply_to = excluded.in_reply_to,
+				sender_name = excluded.sender_name, sender_email = excluded.sender_email,
+				subject = excluded.subject, preview = excluded.preview, body_text = excluded.body_text,
+				sanitized_html = excluded.sanitized_html, blocked_remote_images = excluded.blocked_remote_images,
+				raw_blob_key = excluded.raw_blob_key, has_attachments = excluded.has_attachments,
+				to_header = excluded.to_header, cc_header = excluded.cc_header,
+				references_hdr = excluded.references_hdr, received_at = excluded.received_at,
 				delivered_to = excluded.delivered_to,
 				attribution_confidence = excluded.attribution_confidence,
 				matched_rule_id = excluded.matched_rule_id,
@@ -698,26 +699,23 @@ func (m *Manager) ingestMessage(
 			return err
 		}
 
-		if len(atts) > 0 {
-			if _, err := tx.ExecContext(ctx,
-				`DELETE FROM message_attachments WHERE owner_id = ? AND local_msg_id = ?`,
-				acct.OwnerID, localMsgID,
-			); err != nil {
-				return err
-			}
-			for _, a := range atts {
-				if _, err := tx.ExecContext(ctx, `
+		if _, err := tx.ExecContext(ctx,
+			`DELETE FROM message_attachments WHERE owner_id = ? AND local_msg_id = ?`,
+			acct.OwnerID, localMsgID,
+		); err != nil {
+			return err
+		}
+		for _, a := range atts {
+			if _, err := tx.ExecContext(ctx, `
 					INSERT INTO message_attachments(id, owner_id, local_msg_id, filename, content_type, content_id, is_inline, size_bytes, blob_key)
 					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-					a.id, acct.OwnerID, localMsgID, a.filename, a.contentType, a.contentID, boolInt(a.isInline), a.sizeBytes, a.blobKey,
-				); err != nil {
-					return err
-				}
+				a.id, acct.OwnerID, localMsgID, a.filename, a.contentType, a.contentID, boolInt(a.isInline), a.sizeBytes, a.blobKey,
+			); err != nil {
+				return err
 			}
 		}
 		return nil
 	})
-	return view, err
 }
 
 // ReattributeAccount re-runs mailbox-scoped delivery attribution for all cached messages
@@ -736,12 +734,15 @@ func (m *Manager) ReattributeAccount(ctx context.Context, ownerID, accountID str
 		id         string
 		rawBlobKey string
 		isSent     bool
-		view       string
+		specialUse string
 	}
 	var rows []msgRow
 	err = m.store.Cache().Read(ctx, func(tx *sql.Tx) error {
 		q, err := tx.QueryContext(ctx,
-			`SELECT local_msg_id, raw_blob_key, is_sent, view FROM messages WHERE owner_id = ? AND account_id = ?`,
+			`SELECT m.local_msg_id, m.raw_blob_key, m.is_sent, COALESCE((
+				SELECT b.special_use FROM message_memberships mm JOIN mailboxes b ON b.id = mm.mailbox_id
+				WHERE mm.local_msg_id = m.local_msg_id AND mm.owner_id = m.owner_id AND mm.uidvalidity = b.uidvalidity LIMIT 1
+			), 'inbox') FROM messages m WHERE m.owner_id = ? AND m.account_id = ?`,
 			ownerID, accountID,
 		)
 		if err != nil {
@@ -751,7 +752,7 @@ func (m *Manager) ReattributeAccount(ctx context.Context, ownerID, accountID str
 		for q.Next() {
 			var r msgRow
 			var sentInt int
-			if err := q.Scan(&r.id, &r.rawBlobKey, &sentInt, &r.view); err != nil {
+			if err := q.Scan(&r.id, &r.rawBlobKey, &sentInt, &r.specialUse); err != nil {
 				return err
 			}
 			r.isSent = sentInt != 0
@@ -763,37 +764,48 @@ func (m *Manager) ReattributeAccount(ctx context.Context, ownerID, accountID str
 		return 0, err
 	}
 
+	pass := &syncPass{manager: m, account: acct}
+	defer pass.publish()
 	updated := 0
+	var firstErr error
 	for _, r := range rows {
+		if err := ctx.Err(); err != nil {
+			return updated, err
+		}
 		if r.rawBlobKey == "" {
 			continue
 		}
 		obj, err := m.store.OpenBlob(ctx, ownerID, r.rawBlobKey)
 		if err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
 			continue
 		}
 		raw, readErr := io.ReadAll(io.LimitReader(obj, mimeparse.MaxRawBytes))
 		_ = obj.Close()
 		if readErr != nil {
+			if firstErr == nil {
+				firstErr = readErr
+			}
 			continue
 		}
 		parsed, pErr := mimeparse.Parse(raw)
 		if pErr != nil {
+			if firstErr == nil {
+				firstErr = pErr
+			}
 			continue
 		}
 		var attr addresses.Attribution
-		specialUse := "inbox"
 		if r.isSent {
-			specialUse = "sent"
+			r.specialUse = "sent"
 			attr = addresses.AttributeSent(rules, acct.ID, acct.PrimaryEmail, parsed)
 		} else {
-			if r.view == "archive" {
-				specialUse = "archive"
-			}
 			attr = addresses.AttributeInbound(rules, acct.ID, acct.PrimaryEmail, parsed)
 		}
-		view, deferUntil, deferLabel, reviewState := m.computeView(ctx, ownerID, r.id, specialUse, parsed.From.Email, attr)
-		if err := m.store.Cache().Write(ctx, func(tx *sql.Tx) error {
+		view, deferUntil, deferLabel, reviewState := m.computeView(ctx, ownerID, r.id, r.specialUse, parsed.From.Email, attr)
+		if err := pass.write(ctx, func(tx *sql.Tx) error {
 			_, err := tx.ExecContext(ctx, `
 				UPDATE messages
 				SET delivered_to = ?, attribution_confidence = ?, matched_rule_id = ?,
@@ -806,62 +818,12 @@ func (m *Manager) ReattributeAccount(ctx context.Context, ownerID, accountID str
 				ownerID, r.id,
 			)
 			return err
-		}); err == nil {
-			updated++
+		}); err != nil {
+			return updated, err
 		}
+		updated++
 	}
-
-	if updated > 0 {
-		var rev uint64
-		_ = m.store.Cache().Write(ctx, func(tx *sql.Tx) error {
-			var err error
-			rev, err = m.store.BumpCacheRevisionTx(ctx, tx, ownerID)
-			return err
-		})
-		if m.broker != nil {
-			_ = m.broker.Publish(live.Signal{
-				OwnerID:   ownerID,
-				AccountID: accountID,
-				Revision:  rev,
-				Views:     []string{"inbox", "later", "reading", "receipts", "sent", "archive", "screening"},
-			})
-		}
-	}
-	return updated, nil
-}
-
-func (m *Manager) resolveLocalMsgID(ctx context.Context, ownerID, accountID, rfcMsgID, mailbox string, uidValidity, uid int64) (string, error) {
-	var existing string
-	err := m.store.Durable.Read(ctx, func(tx *sql.Tx) error {
-		// 1. Exact mailbox+UIDVALIDITY+UID lookup.
-		err := tx.QueryRowContext(ctx,
-			`SELECT local_msg_id FROM identity_ledger
-			 WHERE owner_id = ? AND account_id = ? AND mailbox_name = ? AND uidvalidity = ? AND uid = ?`,
-			ownerID, accountID, mailbox, uidValidity, uid,
-		).Scan(&existing)
-		if err == nil && existing != "" {
-			return nil
-		}
-		// 2. Fallback to RFC Message-ID within this account (survives UIDVALIDITY reset or IMAP move!).
-		if rfcMsgID != "" {
-			err = tx.QueryRowContext(ctx,
-				`SELECT local_msg_id FROM identity_ledger
-				 WHERE owner_id = ? AND account_id = ? AND rfc_message_id = ? LIMIT 1`,
-				ownerID, accountID, rfcMsgID,
-			).Scan(&existing)
-			if err == nil && existing != "" {
-				return nil
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		return "", err
-	}
-	if existing != "" {
-		return existing, nil
-	}
-	return newID("msg"), nil
+	return updated, firstErr
 }
 
 func (m *Manager) computeView(
@@ -869,8 +831,6 @@ func (m *Manager) computeView(
 	ownerID, localMsgID, specialUse, senderEmail string,
 	attr addresses.Attribution,
 ) (view, deferUntil, deferLabel, reviewState string) {
-	reviewState = "none"
-
 	// Explicit user workflow override in durable.db always wins (when view is set).
 	if ov, found, err := m.store.GetWorkflowOverride(ctx, ownerID, localMsgID); err == nil && found && ov.View != "" {
 		rs := ov.SenderReviewState
@@ -886,6 +846,17 @@ func (m *Manager) computeView(
 	case "archive":
 		return "archive", "", "", "none"
 	default:
+		// A prior decision belongs to this sender and concrete address, even
+		// after editing the rule's default destination or screening switch.
+		if senderEmail != "" {
+			if dec, found, err := m.store.GetSenderDecision(ctx, ownerID, attr.DeliveredTo, senderEmail); err == nil && found {
+				rs := "accepted"
+				if dec.Destination == "archive" {
+					rs = "declined"
+				}
+				return dec.Destination, "", "", rs
+			}
+		}
 		// One-off or alias muted ("Keep new mail out of my inbox") — passive, never deletes upstream mail.
 		if attr.Rule.SuppressInbox {
 			return "archive", "", "", "none"
@@ -896,13 +867,6 @@ func (m *Manager) computeView(
 		}
 		// Per-address screening: unseen senders land in New senders until accepted or declined.
 		if attr.Rule.ScreenNewSenders && senderEmail != "" {
-			if dec, found, err := m.store.GetSenderDecision(ctx, ownerID, attr.DeliveredTo, senderEmail); err == nil && found {
-				rs := "accepted"
-				if dec.Destination == "archive" {
-					rs = "declined"
-				}
-				return dec.Destination, "", "", rs
-			}
 			if m.store.HasPriorSentTo(ctx, ownerID, senderEmail) {
 				return "inbox", "", "", "accepted"
 			}
@@ -915,62 +879,66 @@ func (m *Manager) computeView(
 	}
 }
 
-func (m *Manager) handleExpunges(ctx context.Context, ownerID, accountID, mailboxID string, expunged []uint32, known map[uint32]string) error {
-	return m.store.Cache().Write(ctx, func(tx *sql.Tx) error {
+func (p *syncPass) removeMemberships(ctx context.Context, mailboxID string, validity uint32, expunged []uint32) error {
+	return p.write(ctx, func(tx *sql.Tx) error {
+		if expunged == nil {
+			_, err := tx.ExecContext(ctx, `DELETE FROM message_memberships WHERE mailbox_id = ? AND uidvalidity != ?`, mailboxID, validity)
+			return err
+		}
 		for _, u := range expunged {
-			localID := known[u]
-			if _, err := tx.ExecContext(ctx,
-				`DELETE FROM message_memberships WHERE owner_id = ? AND account_id = ? AND mailbox_id = ? AND uid = ?`,
-				ownerID, accountID, mailboxID, int64(u),
-			); err != nil {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM message_memberships WHERE mailbox_id = ? AND uidvalidity = ? AND uid = ?`, mailboxID, validity, u); err != nil {
 				return err
-			}
-			// If no memberships remain for this message in any synced mailbox, prune it from mailcache.db.
-			var remaining int
-			if err := tx.QueryRowContext(ctx,
-				`SELECT COUNT(*) FROM message_memberships WHERE owner_id = ? AND local_msg_id = ?`,
-				ownerID, localID,
-			).Scan(&remaining); err == nil && remaining == 0 {
-				_, _ = tx.ExecContext(ctx, `DELETE FROM message_attachments WHERE owner_id = ? AND local_msg_id = ?`, ownerID, localID)
-				_, _ = tx.ExecContext(ctx, `DELETE FROM messages WHERE owner_id = ? AND local_msg_id = ?`, ownerID, localID)
 			}
 		}
 		return nil
 	})
 }
 
-func (m *Manager) reconcileFlags(ctx context.Context, ownerID, accountID, mailboxID string, uidValidity uint32, snaps []FlagSnapshot, known map[uint32]string) (int, error) {
+var errUnchanged = errors.New("no changed flags")
+
+func (p *syncPass) reconcileFlags(ctx context.Context, mailboxID string, uidValidity uint32, snaps []FlagSnapshot, known map[uint32]string) (int, error) {
+	ownerID, accountID := p.account.OwnerID, p.account.ID
 	updated := 0
-	err := m.store.Cache().Write(ctx, func(tx *sql.Tx) error {
+	err := p.write(ctx, func(tx *sql.Tx) error {
 		for _, s := range snaps {
 			localID, ok := known[s.UID]
 			if !ok {
 				continue
 			}
-			unread := boolInt(!hasFlag(s.Flags, `\Seen`))
+			unread := boolInt(p.unread(localID, s.Flags))
 			var prevUnread int
 			if err := tx.QueryRowContext(ctx,
 				`SELECT unread FROM messages WHERE owner_id = ? AND local_msg_id = ?`,
 				ownerID, localID,
 			).Scan(&prevUnread); err != nil {
-				continue
+				return err
 			}
 			if prevUnread != unread {
 				flagsJSON, _ := json.Marshal(s.Flags)
-				_, _ = tx.ExecContext(ctx,
+				if _, err := tx.ExecContext(ctx,
 					`UPDATE messages SET unread = ? WHERE owner_id = ? AND local_msg_id = ?`,
 					unread, ownerID, localID,
-				)
-				_, _ = tx.ExecContext(ctx,
+				); err != nil {
+					return err
+				}
+				if _, err := tx.ExecContext(ctx,
 					`UPDATE message_memberships SET flags_json = ?
 					 WHERE owner_id = ? AND account_id = ? AND mailbox_id = ? AND uidvalidity = ? AND uid = ?`,
 					string(flagsJSON), ownerID, accountID, mailboxID, int64(uidValidity), int64(s.UID),
-				)
+				); err != nil {
+					return err
+				}
 				updated++
 			}
 		}
+		if updated == 0 {
+			return errUnchanged
+		}
 		return nil
 	})
+	if errors.Is(err, errUnchanged) {
+		return 0, nil
+	}
 	return updated, err
 }
 
@@ -987,13 +955,14 @@ func (m *Manager) sleepBackoff(ctx context.Context, wakeCh <-chan struct{}, d ti
 func computeConversationID(msgID, inReplyTo string, refs []string, fallback string) string {
 	// Root of References chain, else In-Reply-To, else Message-ID (never subject alone).
 	root := ""
-	if len(refs) > 0 && refs[0] != "" {
+	switch {
+	case len(refs) > 0 && refs[0] != "":
 		root = refs[0]
-	} else if inReplyTo != "" {
+	case inReplyTo != "":
 		root = inReplyTo
-	} else if msgID != "" {
+	case msgID != "":
 		root = msgID
-	} else {
+	default:
 		return "conv_" + fallback
 	}
 	return "conv_" + shortHash(strings.ToLower(root))

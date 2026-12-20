@@ -60,10 +60,12 @@ type Manager struct {
 	OnSent     func(ownerID, accountID string)
 	Log        *slog.Logger
 
-	mu     sync.Mutex
-	wakeCh chan struct{}
-	cancel context.CancelFunc
-	wg     sync.WaitGroup
+	processMu sync.Mutex // serializes recovery, SMTP and Sent-copy work per worker
+	recovered bool
+	mu        sync.Mutex
+	wakeCh    chan struct{}
+	cancel    context.CancelFunc
+	wg        sync.WaitGroup
 }
 
 // NewManager creates a Manager with LiveTransport and DefaultUndoWindow.
@@ -236,7 +238,7 @@ func (ids Identities) Options(preferredAccountID string) []SendableOption {
 	}
 	// Then list every enabled alias / wildcard rule.
 	for _, r := range rules {
-		if r.SendPolicy == addresses.SendDisabled {
+		if !r.CanSend() {
 			continue
 		}
 		acct, ok := byAcct[r.AccountID]
@@ -305,7 +307,10 @@ func (ids Identities) AuthorizeSender(preferredAccountID, fromAddr string) (acco
 			return a, primary, nil
 		}
 		if ok {
-			if rule.SendPolicy == addresses.SendViaMailbox || rule.SendPolicy == addresses.SendViaIdentity {
+			if rule.SendPolicy == addresses.SendViaIdentity && rule.SendSecretRef == "" {
+				return accounts.Account{}, addresses.Rule{}, fmt.Errorf("%s needs a dedicated SMTP identity before it can send", addr)
+			}
+			if rule.CanSend() {
 				return a, rule, nil
 			}
 			receiveOnlyErr = fmt.Errorf("%s is receive-only and cannot be used to send", addr)
@@ -332,15 +337,15 @@ func (m *Manager) QueueSend(ctx context.Context, ownerID string, in SendInput) (
 
 	toList, err := ParseAddressList(in.ToRaw)
 	if err != nil {
-		return storage.OutboundOp{}, fmt.Errorf("To: %w", err)
+		return storage.OutboundOp{}, fmt.Errorf("invalid To: %w", err)
 	}
 	ccList, err := ParseAddressList(in.CcRaw)
 	if err != nil {
-		return storage.OutboundOp{}, fmt.Errorf("Cc: %w", err)
+		return storage.OutboundOp{}, fmt.Errorf("invalid Cc: %w", err)
 	}
 	bccList, err := ParseAddressList(in.BccRaw)
 	if err != nil {
-		return storage.OutboundOp{}, fmt.Errorf("Bcc: %w", err)
+		return storage.OutboundOp{}, fmt.Errorf("invalid Bcc: %w", err)
 	}
 
 	// Build deduplicated envelope RCPT TO list (To + Cc + Bcc).
@@ -400,7 +405,6 @@ func (m *Manager) QueueSend(ctx context.Context, ownerID string, in SendInput) (
 		DraftID:         draftID,
 		AccountID:       acct.ID,
 		FromAddress:     from,
-		SendSecretRef:   rule.SendSecretRef,
 		RFCMessageID:    msgID,
 		MimeBlobKey:     blobKey,
 		RcptJSON:        string(rcptJSONBytes),
@@ -410,12 +414,22 @@ func (m *Manager) QueueSend(ctx context.Context, ownerID string, in SendInput) (
 		SendAfter:       sendAfter,
 		SentAppendState: "pending",
 	}
-	if err := m.Store.EnqueueOutbound(ctx, op); err != nil {
+	if rule.SendPolicy == addresses.SendViaIdentity {
+		op.SendUsername, op.SendSecretRef = from, rule.SendSecretRef
+	}
+	addressesJSON := func(list []string) string { raw, _ := json.Marshal(list); return string(raw) }
+	snapshot, err := json.Marshal(storage.Draft{
+		ID: draftID, OwnerID: ownerID, AccountID: acct.ID, FromAddress: from,
+		ToJSON: addressesJSON(toList), CcJSON: addressesJSON(ccList), BccJSON: addressesJSON(bccList),
+		Subject: in.Subject, BodyText: in.BodyText, ReplyToMsgID: in.ReplyToMsgID,
+		InReplyTo: in.InReplyTo, ReferencesHdr: in.ReferencesHdr,
+	})
+	if err != nil {
 		return storage.OutboundOp{}, err
 	}
-	// Remove active draft while queued (restored automatically on Undo or SMTP failure).
-	if in.DraftID != "" {
-		_ = m.Store.DeleteDraft(ctx, ownerID, in.DraftID)
+	op.DraftSnapshot = string(snapshot)
+	if err := m.Store.EnqueueOutbound(ctx, op); err != nil {
+		return storage.OutboundOp{}, err
 	}
 	m.notifyOwner(ctx, ownerID)
 	m.wake()
@@ -432,7 +446,12 @@ func (m *Manager) Cancel(ctx context.Context, ownerID, opID string) (storage.Dra
 	if !cancelled {
 		return storage.Draft{}, false, nil
 	}
-	draft, err := m.restoreDraftFromOp(ctx, op)
+	var draft storage.Draft
+	if op.DraftSnapshot != "" {
+		draft, err = m.Store.GetDraft(ctx, ownerID, op.DraftID)
+	} else {
+		draft, err = m.restoreDraftFromOp(ctx, op)
+	}
 	if err != nil {
 		return storage.Draft{}, true, err
 	}
@@ -443,62 +462,80 @@ func (m *Manager) Cancel(ctx context.Context, ownerID, opID string) (storage.Dra
 // ProcessDueOnce claims at most one due queued outbound operation, submits it via SMTP,
 // runs IMAP Sent APPEND when configured, and notifies SSE. Returns (true, nil) if an op was processed.
 func (m *Manager) ProcessDueOnce(ctx context.Context) (bool, error) {
+	m.processMu.Lock()
+	defer m.processMu.Unlock()
+	if !m.recovered {
+		owners, err := m.Store.RecoverInterrupted(ctx)
+		if err != nil {
+			return false, err
+		}
+		for owner := range owners {
+			m.notifyOwner(ctx, owner)
+		}
+		m.recovered = true
+	}
 	op, found, err := m.Store.ClaimDueOutbound(ctx, time.Now())
-	if err != nil || !found {
+	if err != nil {
 		return false, err
 	}
-	m.executeOp(ctx, op)
-	return true, nil
+	if !found {
+		op, found, err = m.Store.ClaimSentAppend(ctx, time.Now())
+		if err != nil || !found {
+			return false, err
+		}
+		return true, m.saveSent(ctx, op)
+	}
+	m.notifyOwner(ctx, op.OwnerID)
+	err = m.executeOp(ctx, op)
+	if err != nil {
+		m.recovered = false
+	}
+	return true, err
 }
 
-func (m *Manager) executeOp(ctx context.Context, op storage.OutboundOp) {
-	fail := func(msg string) {
-		_ = m.Store.MarkOutboundFailed(ctx, op.ID, msg)
-		_, _ = m.restoreDraftFromOp(ctx, op)
-		m.notifyOwner(ctx, op.OwnerID)
+func (m *Manager) executeOp(ctx context.Context, op storage.OutboundOp) error {
+	fail := func(msg string) error {
+		final, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		if err := m.Store.MarkOutboundFailed(final, op.ID, msg); err != nil {
+			return err
+		}
+		defer m.notifyOwner(final, op.OwnerID)
+		if op.DraftSnapshot == "" {
+			_, err := m.restoreDraftFromOp(final, op)
+			return err
+		}
+		return nil
 	}
 
 	acct, err := m.Accounts.Get(ctx, op.OwnerID, op.AccountID)
 	if err != nil {
-		fail("connected mailbox not found: " + err.Error())
-		return
+		return fail("connected mailbox not found: " + err.Error())
 	}
 	var password string
 	username := loginUser(acct)
 	if op.SendSecretRef != "" {
 		raw, err := m.Store.Secrets.Get(ctx, op.OwnerID, op.SendSecretRef)
 		if err != nil {
-			fail("load sending credential: " + err.Error())
-			return
+			return fail("load sending credential: " + err.Error())
 		}
 		password = string(raw)
-		if op.SendUsername != "" {
-			username = op.SendUsername
-		}
+		username = cmp.Or(op.SendUsername, op.FromAddress)
 	} else {
 		password, err = m.Accounts.Password(ctx, op.OwnerID, acct.SecretRef)
 		if err != nil {
-			fail("load mailbox password: " + err.Error())
-			return
+			return fail("load mailbox password: " + err.Error())
 		}
 	}
 
-	rcObj, err := m.Store.OpenBlob(ctx, op.OwnerID, op.MimeBlobKey)
+	rawMIME, err := m.frozenMessage(ctx, op)
 	if err != nil {
-		fail("read frozen message blob: " + err.Error())
-		return
-	}
-	rawMIME, err := io.ReadAll(rcObj)
-	_ = rcObj.Close()
-	if err != nil {
-		fail("read frozen message bytes: " + err.Error())
-		return
+		return fail("read frozen message: " + err.Error())
 	}
 
 	var rcpts []string
 	if err := json.Unmarshal([]byte(op.RcptJSON), &rcpts); err != nil || len(rcpts) == 0 {
-		fail("invalid recipient list")
-		return
+		return fail("invalid recipient list")
 	}
 
 	transport := m.getTransport()
@@ -511,32 +548,80 @@ func (m *Manager) executeOp(ctx context.Context, op storage.OutboundOp) {
 		Username: username,
 		Password: password,
 	}
-	if err := transport.SendSMTP(ctx, smtpCfg, op.FromAddress, rcpts, rawMIME); err != nil {
-		fail(err.Error())
-		return
+	err = transport.SendSMTP(ctx, smtpCfg, op.FromAddress, rcpts, rawMIME)
+	// A shutdown must not discard a known SMTP result. Only use the detached
+	// deadline for committing that result, never to start another delivery.
+	final, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if errors.Is(err, ErrDeliveryUncertain) {
+		defer m.notifyOwner(final, op.OwnerID)
+		return m.Store.MarkOutboundUncertain(final, op.ID, err.Error())
 	}
-
-	appendState := "skipped"
-	appendErr := ""
+	if err != nil {
+		return fail(err.Error())
+	}
+	state := "skipped"
 	if acct.AppendSent {
-		if err := transport.AppendSent(ctx, acct, password, rawMIME); err != nil {
-			appendState = "failed"
-			appendErr = "Sent via SMTP, but saving to Sent folder failed: " + err.Error()
-			m.Log.Warn("sent IMAP APPEND failed", "account_id", acct.ID, "err", err)
-		} else {
-			appendState = "done"
-		}
+		state = "pending"
 	}
-
-	_ = m.Store.MarkOutboundSent(ctx, op.ID, appendState, appendErr)
-	m.notifyOwner(ctx, op.OwnerID)
+	if err := m.Store.MarkOutboundSent(final, op.ID, state, ""); err != nil {
+		return err
+	}
+	m.notifyOwner(final, op.OwnerID)
+	if acct.AppendSent {
+		return m.saveSent(ctx, op)
+	}
 	if m.OnSent != nil {
 		m.OnSent(op.OwnerID, op.AccountID)
 	}
+	return nil
 }
 
-// restoreDraftFromOp rebuilds a durable Draft from the frozen MIME blob and rcpt_json
-// so Undo or SMTP failure never loses a single word the user typed.
+func (m *Manager) frozenMessage(ctx context.Context, op storage.OutboundOp) ([]byte, error) {
+	obj, err := m.Store.OpenBlob(ctx, op.OwnerID, op.MimeBlobKey)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = obj.Close() }()
+	return io.ReadAll(obj)
+}
+
+// saveSent never enters SMTP. IMAP always authenticates as the receiving
+// mailbox, even when the SMTP submission used a dedicated sending identity.
+func (m *Manager) saveSent(ctx context.Context, op storage.OutboundOp) error {
+	err := m.appendSent(ctx, op)
+	final, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	defer m.notifyOwner(final, op.OwnerID)
+	if err != nil {
+		return m.Store.RecordAppendFailure(final, op, err.Error())
+	}
+	if err := m.Store.MarkOutboundSent(final, op.ID, "done", ""); err != nil {
+		return err
+	}
+	if m.OnSent != nil {
+		m.OnSent(op.OwnerID, op.AccountID)
+	}
+	return nil
+}
+
+func (m *Manager) appendSent(ctx context.Context, op storage.OutboundOp) error {
+	acct, err := m.Accounts.Get(ctx, op.OwnerID, op.AccountID)
+	if err != nil {
+		return err
+	}
+	password, err := m.Accounts.Password(ctx, op.OwnerID, acct.SecretRef)
+	if err != nil {
+		return err
+	}
+	raw, err := m.frozenMessage(ctx, op)
+	if err != nil {
+		return err
+	}
+	return m.getTransport().AppendSent(ctx, acct, password, raw)
+}
+
+// restoreDraftFromOp supports operations queued before draft snapshots existed.
 func (m *Manager) restoreDraftFromOp(ctx context.Context, op storage.OutboundOp) (storage.Draft, error) {
 	draftID := op.DraftID
 	if draftID == "" {

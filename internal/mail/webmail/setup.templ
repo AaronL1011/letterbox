@@ -30,14 +30,12 @@ templ setupPage(data setupPageData, mark markState) {
 				if data.ErrorMsg != "" {
 					<div class="lb-banner lb-banner-err" role="alert">{ data.ErrorMsg }</div>
 				}
-
 				<!-- Section 1: Connect a mailbox with automatic server lookup -->
 				<section class="lb-setup-card" aria-labelledby="connect-heading">
 					<h2 id="connect-heading">Connect a mailbox</h2>
 					<p class="lb-setup-sub">Enter an email address to look up IMAP and SMTP servers automatically before entering your password.</p>
 					@connectMailboxForm(data.Form, data.Areas, "")
 				</section>
-
 				<!-- Section 2: Connected mailboxes -->
 				<section class="lb-setup-card" aria-labelledby="connected-heading">
 					<h2 id="connected-heading">Connected mailboxes</h2>
@@ -76,7 +74,6 @@ templ setupPage(data setupPageData, mark markState) {
 						</ul>
 					}
 				</section>
-
 				<!-- Section 3: Your addresses & rules -->
 				<section class="lb-setup-card" aria-labelledby="addresses-heading">
 					<h2 id="addresses-heading">Your addresses &amp; wildcards</h2>
@@ -160,7 +157,6 @@ templ setupPage(data setupPageData, mark markState) {
 									<select name="send_policy">
 										<option value="via_mailbox">Can reply via parent mailbox</option>
 										<option value="disabled">Receive-only (reply from mailbox primary)</option>
-										<option value="via_identity">Can reply via dedicated SMTP identity</option>
 									</select>
 								</label>
 							</div>
@@ -176,7 +172,6 @@ templ setupPage(data setupPageData, mark markState) {
 						</form>
 					}
 				</section>
-
 				<!-- Section 4: Areas -->
 				<section class="lb-setup-card" aria-labelledby="areas-heading">
 					<h2 id="areas-heading">Areas</h2>
@@ -222,7 +217,6 @@ templ connectMailboxForm(form connectFormState, areas []addresses.Area, errMsg s
 			<input type="hidden" name="area_id" value={ form.AreaID }/>
 			<button class="lb-btn-secondary lb-align-end" type="submit">Find mail server</button>
 		</form>
-
 		if form.DiscoverNote != "" {
 			<p class={ "lb-discover-note", templ.KV("lb-discover-found", form.Discovered) }>
 				{ form.DiscoverNote }
@@ -236,7 +230,6 @@ templ connectMailboxForm(form connectFormState, areas []addresses.Area, errMsg s
 		if errMsg != "" {
 			<p class="lb-item-err">{ errMsg }</p>
 		}
-
 		<!-- Step 2: Confirm & enter password -->
 		<form class="lb-form-grid" method="post" action="/setup/accounts">
 			<input type="hidden" name="provider_hint" value={ form.ProviderHint }/>
@@ -276,7 +269,6 @@ templ connectMailboxForm(form connectFormState, areas []addresses.Area, errMsg s
 					</label>
 				</div>
 			}
-
 			<details class="lb-server-details" open?={ form.ShowManual || !form.Discovered }>
 				<summary>Server details (IMAP &amp; SMTP)</summary>
 				<div class="lb-field-row">
@@ -332,7 +324,6 @@ templ connectMailboxForm(form connectFormState, areas []addresses.Area, errMsg s
 					<span>Save a copy to Sent if your provider doesn’t do this automatically</span>
 				</label>
 			</details>
-
 			<div class="lb-form-actions">
 				<button class="lb-btn-primary" type="submit">Test &amp; connect mailbox</button>
 			</div>

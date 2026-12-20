@@ -22,13 +22,15 @@
  * as the stream changes it.
  */
 import { toast } from "../components/toast-stack.ts";
-import { type ActionName, type OfflineOp, offline as specs } from "../gen/catalog.ts";
+import { type ActionName, type OfflineOp, offline } from "../gen/catalog.ts";
 import { setQueue } from "./actions.ts";
 import { showFieldErrors } from "./forms.ts";
 import { uuidv7 } from "./id.ts";
 import { add, flush, getMeta, type Op, onOutcome, pending, setMeta } from "./outbox.ts";
 import { streamState } from "./stream.ts";
 
+// Persisted operations may predate this catalog, including a build with no actions.
+const specs: Partial<Record<string, OfflineOp>> = offline;
 const scope = document.body.dataset.scope; // undefined: a page that belongs to no one
 let ops: Op[] = []; // pending here, in the order made
 const confirmed = new Map<string, number>(); // id → seq: accepted, shown until the stream has it
@@ -308,7 +310,7 @@ function rebase(): void {
 function inserting(): Set<string> {
   const ids = new Set<string>();
   for (const op of ops) {
-    const spec = specs[op.name as ActionName];
+    const spec = specs[op.name];
     if (spec?.kind === "insert") ids.add(op.fields[spec.id] || op.id);
   }
   return ids;
@@ -319,7 +321,7 @@ function redo(): void {
 }
 
 function apply(op: Op): void {
-  const spec: OfflineOp | undefined = specs[op.name as ActionName];
+  const spec = specs[op.name];
   if (!spec) return;
   // A collection can be shown in groups (lists by area): one root per group.
   const roots = [...document.querySelectorAll<HTMLElement>(`[data-collection="${spec.collection}"]`)];

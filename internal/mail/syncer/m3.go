@@ -162,15 +162,12 @@ func (m *Manager) MuteDeliveredAddress(ctx context.Context, ownerID, accountID, 
 	if ok {
 		rule.SenderName = matched.SenderName
 		if matched.MatchKind == addresses.MatchExact && strings.EqualFold(matched.Pattern, addr) {
-			rule.ID = matched.ID
-			rule.IsOverride = matched.IsOverride
-			rule.FriendlyName = matched.FriendlyName
-			rule.DefaultDestination = matched.DefaultDestination
+			// Muting must not erase screening, signature or reply preferences.
+			rule = matched
+			rule.SuppressInbox = true
+		} else if matched.CanSend() {
 			rule.SendPolicy = matched.SendPolicy
 			rule.SendSecretRef = matched.SendSecretRef
-			rule.FallbackSendAddressID = matched.FallbackSendAddressID
-		} else if matched.SendPolicy != "" {
-			rule.SendPolicy = matched.SendPolicy
 		}
 	}
 	if rule.AreaID == "" {

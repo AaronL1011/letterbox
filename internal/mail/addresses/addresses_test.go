@@ -126,7 +126,7 @@ func TestMigaduMailboxScopedAttribution(t *testing.T) {
 	t.Run("sent mail attributes off From", func(t *testing.T) {
 		p := mimeparse.Parsed{
 			From: mimeparse.Address{Email: "travel@mail.example.com"},
-			To:   []mimeparse.Address{mimeparse.Address{Email: "host@example.com"}},
+			To:   []mimeparse.Address{{Email: "host@example.com"}},
 		}
 		attr := AttributeSent(rules, "acct_personal", "mail@example.com", p)
 		if attr.Rule.ID != "r_wild" || attr.DeliveredTo != "travel@mail.example.com" {

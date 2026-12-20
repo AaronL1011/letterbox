@@ -288,7 +288,7 @@ func (s *Service) saveAddressFromDrawer(w http.ResponseWriter, r *http.Request) 
 			if !r.PostForm.Has("sender_name") {
 				rule.SenderName = existing.SenderName
 			}
-			if r.FormValue("can_send") == "1" && existing.SendPolicy == addresses.SendViaIdentity {
+			if r.FormValue("can_send") == "1" && existing.SendPolicy == addresses.SendViaIdentity && existing.CanSend() {
 				rule.SendPolicy = addresses.SendViaIdentity
 			}
 		}
@@ -298,7 +298,10 @@ func (s *Service) saveAddressFromDrawer(w http.ResponseWriter, r *http.Request) 
 		redirectBack(w, r, view, area, selectedID, "", err.Error())
 		return
 	}
-	_, _ = s.syncMgr.ReattributeAccount(r.Context(), p.Actor, saved.AccountID)
+	if _, err := s.syncMgr.ReattributeAccount(r.Context(), p.Actor, saved.AccountID); err != nil {
+		redirectBack(w, r, view, area, selectedID, "", "Address saved, but existing messages could not all be updated. Save it again to retry.")
+		return
+	}
 	msg := "Address preferences saved."
 	if ruleID == "" {
 		msg = fmt.Sprintf("Saved rule for %s.", saved.Pattern)
@@ -364,7 +367,7 @@ func (s *Service) undoAction(w http.ResponseWriter, r *http.Request) {
 				_, err = s.addrs.UpsertRule(r.Context(), rule)
 			}
 			if err == nil {
-				_, _ = s.syncMgr.ReattributeAccount(r.Context(), p.Actor, rule.AccountID)
+				_, err = s.syncMgr.ReattributeAccount(r.Context(), p.Actor, rule.AccountID)
 			}
 		}
 		focusID = ""
@@ -407,7 +410,7 @@ func buildAddressMetaForMessage(msg storage.CachedMessage, rules []addresses.Rul
 		MatchKind:  addresses.MatchExact,
 		AreaID:     matched.AreaID,
 		Dest:       matched.DefaultDestination,
-		CanSend:    matched.SendPolicy != "" && matched.SendPolicy != addresses.SendDisabled,
+		CanSend:    matched.CanSend(),
 		Screen:     matched.ScreenNewSenders,
 		Suppress:   matched.SuppressInbox,
 		IsOverride: true,
@@ -442,7 +445,7 @@ func buildAddressMetaForRule(r addresses.Rule, acctByID map[string]accounts.Acco
 		MatchKind:  r.MatchKind,
 		AreaID:     r.AreaID,
 		Dest:       dest,
-		CanSend:    r.SendPolicy != "" && r.SendPolicy != addresses.SendDisabled,
+		CanSend:    r.CanSend(),
 		Screen:     r.ScreenNewSenders,
 		Suppress:   r.SuppressInbox,
 		IsOverride: r.IsOverride,
@@ -465,7 +468,7 @@ func ruleStateLine(r addresses.Rule) (primary, secondary string) {
 		}
 	}
 	var notes []string
-	if r.SendPolicy == "" || r.SendPolicy == addresses.SendDisabled {
+	if !r.CanSend() {
 		notes = append(notes, "Receive only")
 	}
 	if r.ScreenNewSenders && !r.SuppressInbox && (r.DefaultDestination == "" || r.DefaultDestination == addresses.DestInbox) {

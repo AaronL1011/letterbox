@@ -39,7 +39,7 @@ APP_SMTP_URL=smtps://user:pass@smtp.example.com:465 APP_MAIL_FROM=noreply@exampl
 
 ## Backups and rebuilds
 
-The event log is the source of truth (0001); SQLite can always be rebuilt from it.
+Event-backed projections can be rebuilt from the event log (0001). **Letterbox mail is different**: `durable.db` holds mailbox settings, workflow intent, drafts and outbound operations. NATS carries invalidations, not a replayable mail history. Follow the [Letterbox backup and restore guide](../deployment.md#4-data-layout-deletion-semantics-and-backup--restore); never discard durable databases to rebuild the mail cache.
 
 - **Back up `nats/`.** Stop the node (or snapshot the volume) and copy the directory. On a cluster, every
   stream is on three nodes, so losing one node loses nothing; back up one node's `nats/` for disasters.

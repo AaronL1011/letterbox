@@ -265,11 +265,11 @@ func (s *Store) DeleteAccount(ctx context.Context, ownerID, accountID string) (G
 // BackupManifest records the files and SHA-256 digests in a Letterbox backup directory.
 // Notice LETTERBOX_SECRET_KEY is intentionally NEVER included in backups.
 type BackupManifest struct {
-	Version    int               `json:"version"`
-	CreatedAt  string            `json:"created_at"`
-	Files      map[string]string `json:"files"` // relative path -> sha256 hex
-	BlobCount  int               `json:"blob_count"`
-	Note       string            `json:"note"`
+	Version   int               `json:"version"`
+	CreatedAt string            `json:"created_at"`
+	Files     map[string]string `json:"files"` // relative path -> sha256 hex
+	BlobCount int               `json:"blob_count"`
+	Note      string            `json:"note"`
 }
 
 // BackupTo creates a consistent hot backup of Letterbox's durable state inside

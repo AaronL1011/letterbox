@@ -89,6 +89,14 @@ Inside `APP_DATA_DIR`:
 - `blobs/` — content-addressed raw `.eml` messages, attachments, and frozen outbound MIME. **Back up.**
 - `mailcache.db` — synced metadata + FTS5 search index. **Rebuildable; excluded from backups.**
 
+### Mail pipeline upgrades and recovery
+
+Back up before upgrading. Stop the old process before starting the new one: run only one outbound worker against a data directory. SQLite migrations run on startup. Previously merged copies (e.g. sending to your own alias) are invalidated locally and fetched separately at the next IMAP sync. To reapply an alias to older cached mail, save the address again in **Your addresses**.
+
+- **Delivery unconfirmed:** Letterbox could not establish whether SMTP accepted the message, including when the process stopped during delivery. It will not resubmit automatically. Confirm with the recipient before sending another copy.
+- **Sent copy pending:** SMTP already accepted the message. Only saving to the IMAP Sent folder is retried, with backoff. The client checks the original Message-ID in Sent first. Do not resend the message to fix the missing copy.
+- **Archive support:** The server must support MOVE or UIDPLUS. Letterbox refuses a mailbox-wide EXPUNGE, which could delete other mail marked for deletion by another client.
+
 ### Upstream safety & deletion semantics
 
 - **Passive on arrival:** Letterbox never moves incoming mail out of upstream `INBOX` automatically (`Reading`, `Receipts`, `Later`, `New senders`, and `Mute address` are local durable state).

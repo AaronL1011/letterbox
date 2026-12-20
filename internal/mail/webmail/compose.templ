@@ -64,7 +64,6 @@ templ composePageView(data composePageData, mark markState) {
 							if data.Form.ReturnURL != "" {
 								<input type="hidden" name="return_url" value={ data.Form.ReturnURL }/>
 							}
-
 							<div class="lb-compose-fields">
 								<div class="lb-compose-field">
 									<label for="composeFrom">From</label>
@@ -89,6 +88,9 @@ templ composePageView(data composePageData, mark markState) {
 								<output class="lb-sender-preview" id="senderPreview" for="composeFrom">
 									Shown to recipients: <strong>{ data.Form.FromLabel }</strong>
 								</output>
+								if data.Form.NeedsConfirmation {
+									@confirmSender()
+								}
 								<div class="lb-compose-field">
 									<label for="composeTo">To</label>
 									<input
@@ -121,14 +123,12 @@ templ composePageView(data composePageData, mark markState) {
 									</div>
 								</details>
 							</div>
-
 							<textarea
 								class="lb-compose-textarea"
 								name="body_text"
 								aria-label="Message body"
 								placeholder="Write your message…"
 							>{ data.Form.BodyText }</textarea>
-
 							<footer class="lb-compose-footer">
 								<div class="lb-compose-footer-left">
 									if hasWildcardSendOption(data.SendOptions) {
@@ -136,7 +136,7 @@ templ composePageView(data composePageData, mark markState) {
 											Wildcards allowed:
 											for _, opt := range data.SendOptions {
 												if opt.IsWildcard {
-													<span> { opt.Address }</span>
+													<span>{ opt.Address }</span>
 												}
 											}
 										</small>
@@ -165,6 +165,13 @@ templ composePageView(data composePageData, mark markState) {
 	}
 }
 
+templ confirmSender() {
+	<label class="lb-check">
+		<input type="checkbox" name="confirm_from" value="1" required/>
+		I’ve checked the From address for this reply.
+	</label>
+}
+
 // inlineReplyBox matches design/webmail-ux-mock.html's .reply-editor 1:1:
 // single slim From/to header, borderless paper textarea, and quiet SMTP hint + Close / Send reply footer.
 templ inlineReplyBox(form composeFormState, sendOpts []sender.SendableOption, returnURL string) {
@@ -179,7 +186,6 @@ templ inlineReplyBox(form composeFormState, sendOpts []sender.SendableOption, re
 		<input type="hidden" name="in_reply_to" value={ form.InReplyTo }/>
 		<input type="hidden" name="references_hdr" value={ form.ReferencesHdr }/>
 		<input type="hidden" name="return_url" value={ returnURL }/>
-
 		<div class="lb-reply-editor-head">
 			<label for="replyFrom">From</label>
 			<select class="lb-identity-select" id="replyFrom" name="from_address">
@@ -189,17 +195,22 @@ templ inlineReplyBox(form composeFormState, sendOpts []sender.SendableOption, re
 			</select>
 			<span>to { form.ReplySenderName }</span>
 		</div>
-
 		<textarea
 			id="replyText"
 			name="body_text"
 			aria-label={ "Reply to " + form.ReplySenderName }
 			placeholder="Write your reply…"
 		>{ form.BodyText }</textarea>
-
+		if form.NeedsConfirmation {
+			@confirmSender()
+		}
 		<div class="lb-reply-editor-footer">
 			<small>
-				if form.IdentityMatched {
+				if form.Ambiguous {
+					Receiving address unclear. Check who you’re replying as.
+				} else if form.Inferred && form.IdentityMatched {
+					Receiving address inferred from To or Cc
+				} else if form.IdentityMatched {
 					Matched receiving address
 					if form.MailboxEmail != "" {
 						· via { form.MailboxEmail } SMTP
@@ -235,6 +246,18 @@ templ outboundBar(ops []storage.OutboundOp, returnURL string) {
 				} else if op.Status == "sending" {
 					<div class="lb-outbound-item lb-outbound-queued">
 						<span>Delivering <strong>{ displaySubject(op.Subject) }</strong> via SMTP…</span>
+					</div>
+				} else if op.Status == "uncertain" {
+					<div class="lb-outbound-item lb-outbound-failed" role="alert">
+						<span>Delivery of <strong>{ displaySubject(op.Subject) }</strong> is unconfirmed. It may already have been sent. Check with the recipient before resending.</span>
+						<form method="post" action={ templ.SafeURL("/mail/outbound/" + url.PathEscape(op.ID) + "/dismiss") }>
+							<input type="hidden" name="return_url" value={ returnURL }/>
+							<button class="lb-text-button" type="submit">Dismiss</button>
+						</form>
+					</div>
+				} else if op.Status == "sent" && op.SentAppendState == "failed" {
+					<div class="lb-outbound-item lb-outbound-failed" role="status">
+						<span><strong>{ displaySubject(op.Subject) }</strong> was sent. Saving a copy to Sent failed; we’ll retry without resending.</span>
 					</div>
 				} else if op.Status == "failed" {
 					<div class="lb-outbound-item lb-outbound-failed" role="alert">

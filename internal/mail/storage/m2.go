@@ -93,6 +93,8 @@ type OutboundOp struct {
 	Status          string // queued | sending | sent | cancelled | failed | uncertain
 	SendAfter       string
 	SentAppendState string // pending | done | skipped | failed
+	DraftSnapshot   string
+	AppendAttempts  int
 	LastError       string
 	CreatedAt       string
 	UpdatedAt       string
@@ -101,14 +103,14 @@ type OutboundOp struct {
 const outboundSelectCols = `
 	id, owner_id, draft_id, account_id, from_address, send_secret_ref, send_username,
 	rfc_message_id, mime_blob_key, rcpt_json, to_display, subject,
-	status, send_after, sent_append_state, last_error, created_at, updated_at`
+	status, send_after, sent_append_state, last_error, created_at, updated_at, draft_snapshot, append_attempts`
 
 func scanOutboundRow(s rowScanner) (OutboundOp, error) {
 	var o OutboundOp
 	err := s.Scan(
 		&o.ID, &o.OwnerID, &o.DraftID, &o.AccountID, &o.FromAddress, &o.SendSecretRef, &o.SendUsername,
 		&o.RFCMessageID, &o.MimeBlobKey, &o.RcptJSON, &o.ToDisplay, &o.Subject,
-		&o.Status, &o.SendAfter, &o.SentAppendState, &o.LastError, &o.CreatedAt, &o.UpdatedAt,
+		&o.Status, &o.SendAfter, &o.SentAppendState, &o.LastError, &o.CreatedAt, &o.UpdatedAt, &o.DraftSnapshot, &o.AppendAttempts,
 	)
 	return o, err
 }
@@ -130,11 +132,15 @@ func (s *Store) EnqueueOutbound(ctx context.Context, op OutboundOp) error {
 			INSERT INTO outbound_operations (
 				id, owner_id, draft_id, account_id, from_address, send_secret_ref, send_username,
 				rfc_message_id, mime_blob_key, rcpt_json, to_display, subject,
-				status, send_after, sent_append_state, last_error, created_at, updated_at
-			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				status, send_after, sent_append_state, last_error, created_at, updated_at, draft_snapshot
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			op.ID, op.OwnerID, op.DraftID, op.AccountID, op.FromAddress, op.SendSecretRef, op.SendUsername,
 			op.RFCMessageID, op.MimeBlobKey, op.RcptJSON, op.ToDisplay, op.Subject,
-			op.Status, op.SendAfter, op.SentAppendState, op.LastError, now, now)
+			op.Status, op.SendAfter, op.SentAppendState, op.LastError, now, now, op.DraftSnapshot)
+		if err != nil || op.DraftSnapshot == "" {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `DELETE FROM drafts WHERE owner_id = ? AND id = ?`, op.OwnerID, op.DraftID)
 		return err
 	})
 }
@@ -157,7 +163,10 @@ func (s *Store) CancelOutbound(ctx context.Context, ownerID, opID string) (Outbo
 		cancelled = n > 0
 		row := tx.QueryRowContext(ctx, `SELECT `+outboundSelectCols+` FROM outbound_operations WHERE id = ? AND owner_id = ?`, opID, ownerID)
 		op, err = scanOutboundRow(row)
-		return err
+		if err != nil || !cancelled {
+			return err
+		}
+		return restoreSnapshot(ctx, tx, op)
 	})
 	return op, cancelled, err
 }
@@ -201,7 +210,7 @@ func (s *Store) MarkOutboundSent(ctx context.Context, opID, appendState, lastErr
 	return s.Durable.Write(ctx, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `
 			UPDATE outbound_operations
-			SET status = 'sent', sent_append_state = ?, last_error = ?, updated_at = ?
+			SET status = 'sent', sent_append_state = ?, last_error = ?, updated_at = ?, draft_snapshot = ''
 			WHERE id = ?`, appendState, lastErr, now, opID)
 		return err
 	})
@@ -211,11 +220,13 @@ func (s *Store) MarkOutboundSent(ctx context.Context, opID, appendState, lastErr
 func (s *Store) MarkOutboundFailed(ctx context.Context, opID, lastErr string) error {
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 	return s.Durable.Write(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `
-			UPDATE outbound_operations
+		op, err := scanOutboundRow(tx.QueryRowContext(ctx, `UPDATE outbound_operations
 			SET status = 'failed', last_error = ?, updated_at = ?
-			WHERE id = ?`, lastErr, now, opID)
-		return err
+			WHERE id = ? AND status = 'sending' RETURNING `+outboundSelectCols, lastErr, now, opID))
+		if err != nil {
+			return err
+		}
+		return restoreSnapshot(ctx, tx, op)
 	})
 }
 
@@ -238,7 +249,8 @@ func (s *Store) ListActiveOutbound(ctx context.Context, ownerID string) ([]Outbo
 		rows, err := tx.QueryContext(ctx, `
 			SELECT `+outboundSelectCols+`
 			FROM outbound_operations
-			WHERE owner_id = ? AND status IN ('queued', 'sending', 'failed')
+			WHERE owner_id = ? AND (status IN ('queued', 'sending', 'failed', 'uncertain')
+				OR (status = 'sent' AND sent_append_state = 'failed'))
 			ORDER BY created_at DESC LIMIT 10`, ownerID)
 		if err != nil {
 			return err
@@ -261,7 +273,7 @@ func (s *Store) DismissOutbound(ctx context.Context, ownerID, opID string) error
 	return s.Durable.Write(ctx, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `
 			DELETE FROM outbound_operations
-			WHERE id = ? AND owner_id = ? AND status IN ('failed', 'cancelled')`, opID, ownerID)
+			WHERE id = ? AND owner_id = ? AND status IN ('failed', 'cancelled', 'uncertain')`, opID, ownerID)
 		return err
 	})
 }
@@ -289,6 +301,28 @@ func (s *Store) EnqueueRemoteMutation(ctx context.Context, m RemoteMutation) err
 		m.PayloadJSON = "{}"
 	}
 	return s.Durable.Write(ctx, func(tx *sql.Tx) error {
+		// Workflow intent and its remote write must survive a crash together.
+		switch m.Op {
+		case "archive", "unarchive":
+			view := "archive"
+			if m.Op == "unarchive" {
+				view = ""
+			}
+			if err := setWorkflowTx(ctx, tx, m.OwnerID, m.LocalMsgID, view); err != nil {
+				return err
+			}
+		case "mark_read", "mark_unread":
+		default:
+			return errors.New("unsupported remote mutation")
+		}
+		// A delayed retry must never reverse a subsequent action or Undo.
+		if _, err := tx.ExecContext(ctx, `DELETE FROM remote_mutations
+			WHERE owner_id = ? AND account_id = ? AND local_msg_id = ? AND status = 'pending'
+			AND ((op IN ('archive','unarchive') AND ? IN ('archive','unarchive'))
+			  OR (op IN ('mark_read','mark_unread') AND ? IN ('mark_read','mark_unread')))`,
+			m.OwnerID, m.AccountID, m.LocalMsgID, m.Op, m.Op); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(ctx, `
 			INSERT INTO remote_mutations (
 				id, owner_id, account_id, local_msg_id, op, payload_json,
@@ -297,6 +331,23 @@ func (s *Store) EnqueueRemoteMutation(ctx context.Context, m RemoteMutation) err
 			m.ID, m.OwnerID, m.AccountID, m.LocalMsgID, m.Op, m.PayloadJSON, now, now, now)
 		return err
 	})
+}
+
+// NextRemoteRetry bounds IDLE by the oldest outstanding mutation, including
+// work left over after processing a full batch.
+func (s *Store) NextRemoteRetry(ctx context.Context, accountID string) (time.Time, bool, error) {
+	var next string
+	err := s.Durable.Read(ctx, func(tx *sql.Tx) error {
+		return tx.QueryRowContext(ctx, `SELECT next_retry_at FROM remote_mutations WHERE account_id = ? AND status = 'pending' ORDER BY next_retry_at LIMIT 1`, accountID).Scan(&next)
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return time.Time{}, false, nil
+	}
+	if err != nil || next == "" {
+		return time.Time{}, true, err
+	}
+	when, err := time.Parse(time.RFC3339Nano, next)
+	return when, true, err
 }
 
 // ListPendingRemoteMutations returns pending remote mutations due for accountID.
@@ -309,7 +360,7 @@ func (s *Store) ListPendingRemoteMutations(ctx context.Context, accountID string
 			       status, attempts, next_retry_at, last_error, created_at, updated_at
 			FROM remote_mutations
 			WHERE account_id = ? AND status = 'pending' AND (next_retry_at = '' OR next_retry_at <= ?)
-			ORDER BY created_at ASC LIMIT 50`, accountID, nowStr)
+			ORDER BY op IN ('archive','unarchive'), rowid LIMIT 50`, accountID, nowStr)
 		if err != nil {
 			return err
 		}
@@ -389,23 +440,26 @@ func (s *Store) LookupIdentityByLocalID(ctx context.Context, ownerID, localMsgID
 
 // SetWorkflowOverride upserts a durable workflow override for localMsgID.
 func (s *Store) SetWorkflowOverride(ctx context.Context, ownerID, localMsgID, view string) error {
+	return s.Durable.Write(ctx, func(tx *sql.Tx) error { return setWorkflowTx(ctx, tx, ownerID, localMsgID, view) })
+}
+
+func setWorkflowTx(ctx context.Context, tx *sql.Tx, ownerID, localMsgID, view string) error {
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 	archivedAt := ""
 	if view == "archive" {
 		archivedAt = now
 	}
-	return s.Durable.Write(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `
+	_, err := tx.ExecContext(ctx, `
 			INSERT INTO workflow_overrides (local_msg_id, owner_id, view, archived_at, updated_at)
 			VALUES (?, ?, ?, ?, ?)
 			ON CONFLICT(local_msg_id) DO UPDATE SET
 				view = excluded.view,
 				archived_at = excluded.archived_at,
+				defer_until = '', defer_label = '',
 				updated_at = excluded.updated_at
 			WHERE workflow_overrides.owner_id = excluded.owner_id`,
-			localMsgID, ownerID, view, archivedAt, now)
-		return err
-	})
+		localMsgID, ownerID, view, archivedAt, now)
+	return err
 }
 
 // ClearWorkflowOverride removes a workflow override (e.g. when moved back to Inbox).
@@ -437,7 +491,7 @@ func (s *Store) UpdateMessageView(ctx context.Context, ownerID, localMsgID, view
 	var rev uint64
 	err := s.Cache().Write(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE messages SET view = ? WHERE owner_id = ? AND local_msg_id = ?`,
+			`UPDATE messages SET view = ?, defer_until = '', defer_label = '' WHERE owner_id = ? AND local_msg_id = ?`,
 			view, ownerID, localMsgID); err != nil {
 			return err
 		}

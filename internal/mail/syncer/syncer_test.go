@@ -105,12 +105,15 @@ func (s *fakeSession) Idle(ctx context.Context, _ time.Duration, wakeCh <-chan s
 	}
 }
 
-func (s *fakeSession) SetSeen(_ context.Context, mailbox string, uid uint32, seen bool) error {
+func (s *fakeSession) SetSeen(_ context.Context, mailbox string, validity, uid uint32, seen bool) error {
 	s.data.mu.Lock()
 	defer s.data.mu.Unlock()
 	mb, ok := s.data.boxes[mailbox]
 	if !ok {
 		return errors.New("mailbox not found")
+	}
+	if mb.uidValidity != validity {
+		return errUIDValidityChanged
 	}
 	msg, ok := mb.msgs[uid]
 	if !ok {
@@ -130,7 +133,7 @@ func (s *fakeSession) SetSeen(_ context.Context, mailbox string, uid uint32, see
 	return nil
 }
 
-func (s *fakeSession) MoveMessage(_ context.Context, srcMailbox string, uid uint32, destMailbox string, _ bool) error {
+func (s *fakeSession) MoveMessage(_ context.Context, srcMailbox string, validity, uid uint32, destMailbox string, _ bool) error {
 	if IsUnsafeAutoPurgeMailbox(destMailbox) {
 		return errors.New("unsafe auto-purge destination")
 	}
@@ -139,6 +142,9 @@ func (s *fakeSession) MoveMessage(_ context.Context, srcMailbox string, uid uint
 	src, ok := s.data.boxes[srcMailbox]
 	if !ok {
 		return errors.New("src not found")
+	}
+	if src.uidValidity != validity {
+		return errUIDValidityChanged
 	}
 	dst, ok := s.data.boxes[destMailbox]
 	if !ok {

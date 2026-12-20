@@ -58,8 +58,8 @@ type Session interface {
 // WriteSession is optionally implemented by Session backends that support
 // explicit remote IMAP writeback (Read/Unread flags and safe Archive moves).
 type WriteSession interface {
-	SetSeen(ctx context.Context, mailbox string, uid uint32, seen bool) error
-	MoveMessage(ctx context.Context, srcMailbox string, uid uint32, destMailbox string, supportsMove bool) error
+	SetSeen(ctx context.Context, mailbox string, validity, uid uint32, seen bool) error
+	MoveMessage(ctx context.Context, srcMailbox string, validity, uid uint32, destMailbox string, supportsMove bool) error
 }
 
 // IsUnsafeAutoPurgeMailbox returns true if mailbox names an auto-purging folder
@@ -148,11 +148,15 @@ func (b IMAPBackend) Connect(ctx context.Context, acct accounts.Account, passwor
 }
 
 type imapSession struct {
-	client   *imapclient.Client
-	notifyCh chan struct{}
-	canIdle  bool
-	closeMu  sync.Once
+	client         *imapclient.Client
+	notifyCh       chan struct{}
+	canIdle        bool
+	closeMu        sync.Once
+	selected       string
+	inbox, scanned inboxCheckpoint
 }
+
+type inboxCheckpoint struct{ validity, nextUID, count uint32 }
 
 func (s *imapSession) Select(ctx context.Context, mailbox string) (MailboxMeta, error) {
 	if err := ctx.Err(); err != nil {
@@ -161,6 +165,10 @@ func (s *imapSession) Select(ctx context.Context, mailbox string) (MailboxMeta, 
 	data, err := s.client.Select(mailbox, &imap.SelectOptions{ReadOnly: true}).Wait()
 	if err != nil {
 		return MailboxMeta{}, err
+	}
+	s.selected = mailbox
+	if mailbox == "INBOX" {
+		s.inbox = inboxCheckpoint{data.UIDValidity, uint32(data.UIDNext), data.NumMessages}
 	}
 	return MailboxMeta{
 		Name:        mailbox,
@@ -172,6 +180,15 @@ func (s *imapSession) Select(ctx context.Context, mailbox string) (MailboxMeta, 
 func (s *imapSession) SearchAllUIDs(ctx context.Context) ([]uint32, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if s.selected == "INBOX" {
+		// Only notifications preceding this inventory are stale. Anything
+		// arriving during another folder's scan must wake the next pass.
+		select {
+		case <-s.notifyCh:
+		default:
+		}
+		s.scanned = s.inbox
 	}
 	data, err := s.client.UIDSearch(&imap.SearchCriteria{}, nil).Wait()
 	if err != nil {
@@ -272,16 +289,10 @@ func (s *imapSession) Idle(ctx context.Context, maxWait time.Duration, wakeCh <-
 		}
 	}
 
-	// Drain any stale change notification from the sync pass we just completed.
-	for {
-		select {
-		case <-s.notifyCh:
-		default:
-			goto startIdle
-		}
+	if s.inbox != s.scanned {
+		return nil
 	}
 
-startIdle:
 	idleCmd, err := s.client.Idle()
 	if err != nil {
 		return err
@@ -319,12 +330,27 @@ startIdle:
 	}
 }
 
-func (s *imapSession) SetSeen(ctx context.Context, mailbox string, uid uint32, seen bool) error {
+var errUIDValidityChanged = errors.New("mailbox UIDVALIDITY changed; reconcile before writeback")
+
+// Check the SELECT that actually establishes the read-write session, not
+// metadata from an earlier sync or another connection.
+func (s *imapSession) selectForWrite(ctx context.Context, mailbox string, validity uint32) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if _, err := s.client.Select(mailbox, &imap.SelectOptions{ReadOnly: false}).Wait(); err != nil {
+	meta, err := s.client.Select(mailbox, &imap.SelectOptions{ReadOnly: false}).Wait()
+	if err != nil {
 		return fmt.Errorf("select %s read-write: %w", mailbox, err)
+	}
+	if validity == 0 || meta.UIDValidity != validity {
+		return errUIDValidityChanged
+	}
+	return nil
+}
+
+func (s *imapSession) SetSeen(ctx context.Context, mailbox string, validity, uid uint32, seen bool) error {
+	if err := s.selectForWrite(ctx, mailbox, validity); err != nil {
+		return err
 	}
 	var set imap.UIDSet
 	set.AddNum(imap.UID(uid))
@@ -339,7 +365,7 @@ func (s *imapSession) SetSeen(ctx context.Context, mailbox string, uid uint32, s
 	}, nil).Close()
 }
 
-func (s *imapSession) MoveMessage(ctx context.Context, srcMailbox string, uid uint32, destMailbox string, supportsMove bool) error {
+func (s *imapSession) MoveMessage(ctx context.Context, srcMailbox string, validity, uid uint32, destMailbox string, supportsMove bool) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -349,8 +375,8 @@ func (s *imapSession) MoveMessage(ctx context.Context, srcMailbox string, uid ui
 	if strings.EqualFold(srcMailbox, destMailbox) {
 		return nil
 	}
-	if _, err := s.client.Select(srcMailbox, &imap.SelectOptions{ReadOnly: false}).Wait(); err != nil {
-		return fmt.Errorf("select %s read-write: %w", srcMailbox, err)
+	if err := s.selectForWrite(ctx, srcMailbox, validity); err != nil {
+		return err
 	}
 	var set imap.UIDSet
 	set.AddNum(imap.UID(uid))
@@ -362,7 +388,11 @@ func (s *imapSession) MoveMessage(ctx context.Context, srcMailbox string, uid ui
 		return nil
 	}
 
-	// RFC 3501 fallback: COPY -> STORE +FLAGS.SILENT (\Deleted) -> UID EXPUNGE.
+	// Refuse before COPY: a mailbox-wide EXPUNGE would also destroy mail
+	// marked deleted by another client.
+	if !s.client.Caps().Has(imap.CapUIDPlus) && !s.client.Caps().Has(imap.CapIMAP4rev2) {
+		return permanentMutationError{errors.New("safe move requires MOVE or UIDPLUS")}
+	}
 	if _, err := s.client.Copy(set, destMailbox).Wait(); err != nil {
 		return fmt.Errorf("imap COPY %s -> %s: %w", srcMailbox, destMailbox, err)
 	}
@@ -373,14 +403,8 @@ func (s *imapSession) MoveMessage(ctx context.Context, srcMailbox string, uid ui
 	}, nil).Close(); err != nil {
 		return fmt.Errorf("imap mark deleted after copy: %w", err)
 	}
-	if s.client.Caps().Has(imap.CapUIDPlus) || s.client.Caps().Has(imap.CapIMAP4rev2) {
-		if err := s.client.UIDExpunge(set).Close(); err != nil {
-			return fmt.Errorf("imap UID EXPUNGE: %w", err)
-		}
-	} else {
-		if err := s.client.Expunge().Close(); err != nil {
-			return fmt.Errorf("imap EXPUNGE: %w", err)
-		}
+	if err := s.client.UIDExpunge(set).Close(); err != nil {
+		return fmt.Errorf("imap UID EXPUNGE: %w", err)
 	}
 	return nil
 }

@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/nats-io/nats.go"
@@ -68,7 +69,26 @@ func (b *Broker) Subscribe(
 	if ownerID == "" {
 		return nil, fmt.Errorf("live: owner_id is required")
 	}
-	out := make(chan Signal, 16)
+	// A signal invalidates a snapshot; only the highest revision matters.
+	// Unsubscribe does not wait for an already running NATS callback.
+	out := make(chan Signal, 1)
+	var mu sync.Mutex
+	latest, closed := sinceRev, false
+	offer := func(sig Signal) {
+		mu.Lock()
+		defer mu.Unlock()
+		if closed || sig.OwnerID != ownerID || sig.Revision <= latest {
+			return
+		}
+		latest = sig.Revision
+		select {
+		case <-out:
+			// Superseded hints may cover other accounts or views.
+			sig.AccountID, sig.Views = "", nil
+		default:
+		}
+		out <- sig
+	}
 	var sub *nats.Subscription
 	if b != nil && b.nc != nil {
 		var err error
@@ -77,14 +97,7 @@ func (b *Broker) Subscribe(
 			if err := json.Unmarshal(m.Data, &sig); err != nil {
 				return
 			}
-			if sig.OwnerID != ownerID {
-				return
-			}
-			select {
-			case out <- sig:
-			default:
-				// Coalesce if subscriber is slow; next signal carries newer revision.
-			}
+			offer(sig)
 		})
 		if err != nil {
 			return nil, fmt.Errorf("live: subscribe: %w", err)
@@ -99,10 +112,7 @@ func (b *Broker) Subscribe(
 	// so there is zero race window between subscribe and revision check.
 	if currentRev != nil {
 		if rev, err := currentRev(ctx, ownerID); err == nil && rev > sinceRev {
-			select {
-			case out <- Signal{OwnerID: ownerID, Revision: rev}:
-			default:
-			}
+			offer(Signal{OwnerID: ownerID, Revision: rev})
 		}
 	}
 
@@ -111,7 +121,10 @@ func (b *Broker) Subscribe(
 		if sub != nil {
 			_ = sub.Unsubscribe()
 		}
+		mu.Lock()
+		closed = true
 		close(out)
+		mu.Unlock()
 	}()
 	return out, nil
 }
@@ -164,22 +177,32 @@ func (b *Broker) ServeSSE(
 	defer keepalive.Stop()
 
 	for {
+		var sig Signal
 		select {
-		case sig, open := <-ch:
+		case next, open := <-ch:
 			if !open {
 				return
 			}
-			payload, _ := json.Marshal(sig)
-			_, _ = fmt.Fprintf(w, "id: %d\nevent: mail-changed\ndata: %s\n\n", sig.Revision, payload)
-			if err := rc.Flush(); err != nil {
-				return
-			}
+			sig = next
 		case <-keepalive.C:
-			_, _ = fmt.Fprint(w, ": ping\n\n")
-			if err := rc.Flush(); err != nil {
-				return
+			// Core NATS is best-effort. Repair a missed publication even if
+			// the SSE connection itself never disconnected.
+			if currentRev != nil {
+				if rev, err := currentRev(ctx, ownerID); err == nil {
+					sig = Signal{OwnerID: ownerID, Revision: rev}
+				}
 			}
 		case <-ctx.Done():
+			return
+		}
+		if sig.Revision > sinceRev {
+			payload, _ := json.Marshal(sig)
+			_, _ = fmt.Fprintf(w, "id: %d\nevent: mail-changed\ndata: %s\n\n", sig.Revision, payload)
+			sinceRev = sig.Revision
+		} else {
+			_, _ = fmt.Fprint(w, ": ping\n\n")
+		}
+		if err := rc.Flush(); err != nil {
 			return
 		}
 	}

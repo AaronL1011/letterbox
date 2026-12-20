@@ -207,7 +207,8 @@ Owner
        attribute to mailbox primary fallback and prompt before replying.
    - **Sent mail:** attribute off the message's `From:` header (constrained to rules
      bound to that `account_id`) so replies sent from `travel@mail.example.com`
-     stay in `Personal` and thread naturally with inbound messages.
+     stay in `Personal` and thread naturally with inbound messages. A self-send
+     retains independent Sent and inbound copies even with identical Message-IDs.
 
 3. **Sending authorization & zero silent fallback:**
    - `send_policy = via_mailbox`: submits using the parent account's SMTP credentials
@@ -215,6 +216,8 @@ Owner
      aliases when Wildcard Sending is enabled upstream).
    - `send_policy = via_identity`: submits using a dedicated SMTP credential stored
      in `platform/secrets` (e.g., a Migadu Mailbox Identity for `dev@` or `admin@`).
+     Requires an existing dedicated credential; setup does not offer this option
+     without a credential provisioning flow. Sent APPEND uses the mailbox login.
    - `send_policy = disabled`: receive-only (`shopping@`, `read@`). UI pre-selects
      `fallback_send_address_id` (defaulting to the account's primary address) and
      explains why.
@@ -254,7 +257,7 @@ multi-identity SMTP submission.
 
 | Plane / Data | Storage and lifecycle |
 | --- | --- |
-| **Plane A — App-owned config & workflow intent** (areas, address rules, sparse overrides, sender decisions, archive/deferral intent) | Versioned JetStream `EVENTS` → SQLite projection tables (`state.db`). Keep payloads small and free of raw email bodies or secrets. |
+| **Plane A — App-owned config & workflow intent** (areas, address rules, sparse overrides, sender decisions, archive/deferral intent) | Authoritative SQLite tables in `durable.db`. Not replayable from JetStream `EVENTS`; include in backups. |
 | **Plane B — Synced mail cache & search** (mailboxes, message headers/metadata, MIME summaries, FTS5 index, conversation cache) | Managed SQLite cache (`mailcache.db`), written directly by the syncer. Rebuildable from upstream IMAP + retained blobs without replaying every email through `EVENTS`. |
 | **Durable mutable store** (drafts, frozen outbound operations, remote mutation queue, local identity ledger) | Dedicated SQLite tables in `durable.db` (outside cache resets and outside append-only `EVENTS` so draft edits never bloat the event log). |
 | **Secrets** (IMAP/SMTP passwords, Migadu Identity credentials) | Encrypted mutable store (`platform/secrets`, AEAD with an externally supplied key `LETTERBOX_SECRET_KEY`). Events and DB rows hold `secret_ref` IDs only. |
@@ -275,6 +278,8 @@ cache writes require a small, explicit bridge:
    payloads).
 3. Owner-scoped SSE connections re-render the active view/area slice on signal, and
    recover missed updates on reconnect by comparing `Last-Event-ID` / revision.
+   Heartbeats also check the committed revision; the browser retries until its
+   rendered cursor catches up. Invalidation hints may be coalesced.
 
 ## 6. Friction points resolved by design
 

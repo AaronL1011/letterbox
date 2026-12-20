@@ -1,12 +1,15 @@
 package sender
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"errors"
 	"fmt"
 	"net"
+	"net/mail"
 	"net/smtp"
+	"net/textproto"
 	"strings"
 	"time"
 
@@ -14,6 +17,21 @@ import (
 	imap "github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
 )
+
+// ErrDeliveryUncertain means the final DATA terminator may have reached the
+// server but there was no authoritative acceptance or rejection response.
+var ErrDeliveryUncertain = errors.New("SMTP delivery could not be confirmed")
+
+func dataResult(err error) error {
+	if err == nil {
+		return nil
+	}
+	var reply *textproto.Error
+	if errors.As(err, &reply) && reply.Code >= 400 && reply.Code < 600 {
+		return fmt.Errorf("smtp finish DATA: %w", err)
+	}
+	return fmt.Errorf("%w: %w", ErrDeliveryUncertain, err)
+}
 
 // SMTPConfig describes the authenticated SMTP endpoint for one submission.
 type SMTPConfig struct {
@@ -110,11 +128,11 @@ func (t LiveTransport) SendSMTP(ctx context.Context, cfg SMTPConfig, from string
 		return fmt.Errorf("smtp DATA: %w", err)
 	}
 	if _, err := w.Write(rawMIME); err != nil {
-		_ = w.Close()
+		// Abort the connection without submitting a truncated message.
 		return fmt.Errorf("smtp write body: %w", err)
 	}
-	if err := w.Close(); err != nil {
-		return fmt.Errorf("smtp finish DATA: %w", err)
+	if err := dataResult(w.Close()); err != nil {
+		return err
 	}
 	_ = c.Quit()
 	return nil
@@ -124,7 +142,10 @@ func (t LiveTransport) SendSMTP(ctx context.Context, cfg SMTPConfig, from string
 func (t LiveTransport) AppendSent(ctx context.Context, acct accounts.Account, password string, rawMIME []byte) error {
 	addr := net.JoinHostPort(acct.IMAPHost, fmt.Sprintf("%d", acct.IMAPPort))
 	tlsCfg := &tls.Config{ServerName: acct.IMAPHost, MinVersion: tls.VersionTLS12}
-	opts := &imapclient.Options{TLSConfig: tlsCfg}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	opts := &imapclient.Options{TLSConfig: tlsCfg, Dialer: &net.Dialer{Timeout: t.timeout()}}
 
 	var (
 		c   *imapclient.Client
@@ -140,12 +161,36 @@ func (t LiveTransport) AppendSent(ctx context.Context, acct accounts.Account, pa
 	}
 	defer func() { _ = c.Close() }()
 
+	appendCtx, cancel := context.WithTimeout(ctx, t.timeout())
+	defer cancel()
+	stop := context.AfterFunc(appendCtx, func() { _ = c.Close() })
+	defer stop()
 	if err := c.Login(loginUser(acct), password).Wait(); err != nil {
 		return fmt.Errorf("imap append login: %w", err)
 	}
 	sentBox := acct.SentMailbox
 	if sentBox == "" {
 		sentBox = "Sent"
+	}
+	// An APPEND may have succeeded just before a disconnect or restart.
+	// Reconcile by the stable generated Message-ID before appending again.
+	msg, err := mail.ReadMessage(bytes.NewReader(rawMIME))
+	if err != nil {
+		return fmt.Errorf("read sent headers: %w", err)
+	}
+	id := msg.Header.Get("Message-ID")
+	if id == "" {
+		return errors.New("cannot reconcile Sent without a Message-ID")
+	}
+	if _, err := c.Select(sentBox, &imap.SelectOptions{ReadOnly: true}).Wait(); err != nil {
+		return fmt.Errorf("select Sent: %w", err)
+	}
+	found, err := c.UIDSearch(&imap.SearchCriteria{Header: []imap.SearchCriteriaHeaderField{{Key: "Message-ID", Value: id}}}, nil).Wait()
+	if err != nil {
+		return fmt.Errorf("reconcile Sent: %w", err)
+	}
+	if len(found.AllUIDs()) != 0 {
+		return nil
 	}
 	appendCmd := c.Append(sentBox, int64(len(rawMIME)), &imap.AppendOptions{
 		Flags: []imap.Flag{imap.FlagSeen},
