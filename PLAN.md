@@ -194,6 +194,10 @@ Owner
      1. Topmost provider-inserted envelope headers (`Delivered-To`, `X-Original-To`,
         `Envelope-To`, topmost trusted `Received ... for <...>`)
      2. `To` / `Cc` headers (filtered to addresses bound to this `account_id`).
+   - Providers may expand an alias before stamping `Delivered-To` with the primary
+     mailbox. Prefer a matching non-primary envelope recipient. If only the primary
+     matches the envelope, use a `To`/`Cc` alias as `header_inferred` only when it
+     is the sole distinct matching recipient; otherwise keep the primary.
    - Store the raw evidence and record `attribution_confidence`:
      - `verified_envelope`: envelope header uniquely matched a rule bound to this
        mailbox → eligible to auto-select reply `From:` when `send_policy != disabled`.

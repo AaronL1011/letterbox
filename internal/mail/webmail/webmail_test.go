@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/aaronl1011/letterbox/internal/mail/accounts"
+	"github.com/aaronl1011/letterbox/internal/mail/addresses"
 	"github.com/aaronl1011/letterbox/internal/mail/discover"
 	"github.com/aaronl1011/letterbox/internal/mail/sanitize"
 	"github.com/aaronl1011/letterbox/internal/mail/sender"
@@ -282,8 +283,9 @@ func TestWebmailM1DiscoverConnectSyncReattributeAndAttachments(t *testing.T) {
 		webmail.Module(&svc),
 	)
 
+	// The provider expands read@ to the mailbox before final delivery.
 	rawEml := strings.Join([]string{
-		"Delivered-To: read@example.com",
+		"Delivered-To: mail@example.com",
 		"From: Stratechery <ben@stratechery.com>",
 		"To: read@example.com",
 		"Subject: Deep Dive on Self-Hosting",
@@ -387,6 +389,11 @@ func TestWebmailM1DiscoverConnectSyncReattributeAndAttachments(t *testing.T) {
 	_ = ruleResp.Body.Close()
 	if ruleResp.StatusCode != http.StatusSeeOther {
 		t.Fatalf("save address rule status=%d", ruleResp.StatusCode)
+	}
+
+	msg, err := svc.Store().GetMessage(context.Background(), ownerAID, msgID)
+	if err != nil || msg.DeliveredTo != "read@example.com" || msg.AttributionConfidence != addresses.ConfidenceHeaderInferred {
+		t.Fatalf("after adding alias: delivered to %q, confidence %q, err=%v", msg.DeliveredTo, msg.AttributionConfidence, err)
 	}
 
 	// Message should now appear in Reading view and in FTS5 search!

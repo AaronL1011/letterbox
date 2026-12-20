@@ -449,20 +449,28 @@ func ResolveRule(rules []Rule, accountID, primaryEmail, addr string) (Rule, bool
 func AttributeInbound(rules []Rule, accountID, primaryEmail string, parsed mimeparse.Parsed) Attribution {
 	primaryEmail = strings.ToLower(strings.TrimSpace(primaryEmail))
 
-	// 1. Envelope headers in top-down priority order (Delivered-To, X-Original-To, Envelope-To, top Received...for).
+	// Providers can stamp Delivered-To with the final mailbox after expanding
+	// an alias. Keep that match in reserve while looking for the original recipient.
+	var primaryEnvelope Attribution
 	for _, ev := range parsed.DeliveryEvidence {
 		if r, matched := ResolveRule(rules, accountID, primaryEmail, ev.Email); matched {
-			return Attribution{
+			attr := Attribution{
 				DeliveredTo: ev.Email,
 				Rule:        r,
 				Confidence:  ConfidenceVerifiedEnvelope,
 				Evidence:    ev.Header + ": " + ev.Email,
 				Matched:     true,
 			}
+			if !strings.EqualFold(ev.Email, primaryEmail) {
+				return attr
+			}
+			if !primaryEnvelope.Matched {
+				primaryEnvelope = attr
+			}
 		}
 	}
 
-	// 2. To / Cc headers filtered strictly to rules bound to this receiving account.
+	// To / Cc headers filtered strictly to rules bound to this receiving account.
 	type cand struct {
 		email string
 		rule  Rule
@@ -484,6 +492,11 @@ func AttributeInbound(rules []Rule, accountID, primaryEmail string, parsed mimep
 	checkList("To", parsed.To)
 	checkList("Cc", parsed.Cc)
 
+	// Only infer an alias over a known mailbox delivery when it is the sole
+	// matching recipient. Don't guess between aliases or downgrade direct mail.
+	if primaryEnvelope.Matched && (len(matches) != 1 || strings.EqualFold(matches[0].email, primaryEmail)) {
+		return primaryEnvelope
+	}
 	if len(matches) == 1 {
 		return Attribution{
 			DeliveredTo: matches[0].email,
@@ -509,7 +522,7 @@ func AttributeInbound(rules []Rule, accountID, primaryEmail string, parsed mimep
 		}
 	}
 
-	// 3. Fallback to mailbox primary rule (e.g. Bcc without envelope header).
+	// Fallback to mailbox primary rule (e.g. Bcc without envelope header).
 	if fb, ok := primaryFallback(rules, accountID, primaryEmail); ok {
 		return Attribution{
 			DeliveredTo: primaryEmail,

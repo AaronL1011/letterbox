@@ -61,6 +61,50 @@ func TestMigaduMailboxScopedAttribution(t *testing.T) {
 		}
 	})
 
+	t.Run("forwarding preserves the original envelope alias over the final mailbox and visible recipients", func(t *testing.T) {
+		p := mimeparse.Parsed{
+			DeliveryEvidence: []mimeparse.EvidenceHeader{
+				{Header: "Delivered-To", Email: "mail@example.com"},
+				{Header: "X-Original-To", Email: "read@example.com"},
+			},
+			To: []mimeparse.Address{{Email: "shopping@example.com"}},
+		}
+		attr := AttributeInbound(rules, "acct_personal", "mail@example.com", p)
+		if attr.DeliveredTo != "read@example.com" || attr.Confidence != ConfidenceVerifiedEnvelope || attr.Evidence != "X-Original-To: read@example.com" {
+			t.Fatalf("expected original envelope alias: %+v", attr)
+		}
+	})
+
+	t.Run("primary delivery with one distinct alias in this mailbox", func(t *testing.T) {
+		p := mimeparse.Parsed{
+			DeliveryEvidence: []mimeparse.EvidenceHeader{{Header: "Delivered-To", Email: "mail@example.com"}},
+			To:               []mimeparse.Address{{Email: "dev@example.com"}},
+			Cc:               []mimeparse.Address{{Email: "read@example.com"}},
+		}
+		attr := AttributeInbound(rules, "acct_personal", "mail@example.com", p)
+		if attr.DeliveredTo != "read@example.com" || attr.Rule.ID != "r_read" || attr.Confidence != ConfidenceHeaderInferred || attr.Evidence != "Cc: read@example.com" {
+			t.Fatalf("expected inferred receive-only alias: %+v", attr)
+		}
+	})
+
+	t.Run("primary envelope stands when visible recipients are inconclusive", func(t *testing.T) {
+		for _, recipients := range [][]mimeparse.Address{
+			{{Email: "dev@example.com"}},
+			{{Email: "mail@example.com"}},
+			{{Email: "mail@example.com"}, {Email: "read@example.com"}},
+			{{Email: "read@example.com"}, {Email: "shopping@example.com"}},
+		} {
+			p := mimeparse.Parsed{
+				DeliveryEvidence: []mimeparse.EvidenceHeader{{Header: "Delivered-To", Email: "mail@example.com"}},
+				To:               recipients,
+			}
+			attr := AttributeInbound(rules, "acct_personal", "mail@example.com", p)
+			if attr.Rule.ID != "r_mail" || attr.Confidence != ConfidenceVerifiedEnvelope || attr.Evidence != "Delivered-To: mail@example.com" {
+				t.Errorf("recipients %v: expected primary delivery, got %+v", recipients, attr)
+			}
+		}
+	})
+
 	t.Run("cross-mailbox email attributes strictly to receiving account", func(t *testing.T) {
 		// Same email delivered to both work@ and mail@ with both in To:.
 		p := mimeparse.Parsed{

@@ -224,7 +224,7 @@ func TestSyncTwoMigaduAccountsAttributionIdempotencyAndUIDValidityReset(t *testi
 			"INBOX": {
 				uidValidity: 100,
 				msgs: map[uint32]RemoteMessage{
-					1: {UID: 1, Flags: nil, InternalDate: time.Now(), Raw: []byte("Delivered-To: read@example.com\r\nFrom: Stratechery <ben@stratechery.com>\r\nTo: read@example.com\r\nSubject: Weekly Essay\r\nMessage-ID: <essay-1@stratechery.com>\r\n\r\nLong essay about platforms.")},
+					1: {UID: 1, Flags: nil, InternalDate: time.Now(), Raw: []byte("Delivered-To: mail@example.com\r\nFrom: Stratechery <ben@stratechery.com>\r\nTo: read@example.com\r\nSubject: Weekly Essay\r\nMessage-ID: <essay-1@stratechery.com>\r\n\r\nLong essay about platforms.")},
 					2: {UID: 2, Flags: nil, InternalDate: time.Now(), Raw: []byte("Delivered-To: travel@mail.example.com\r\nFrom: Travel <auto@travel.example>\r\nTo: travel@mail.example.com\r\nSubject: Lakeside booking\r\nMessage-ID: <lakeside-1@travel.example>\r\n\r\nConfirmed stay.")},
 				},
 			},
