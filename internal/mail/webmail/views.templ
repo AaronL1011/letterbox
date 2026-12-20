@@ -348,6 +348,7 @@ templ messageReader(data pageData) {
 								data-addr-id={ addrMeta.RuleID }
 								data-addr-account={ addrMeta.AccountID }
 								data-addr-name={ addrMeta.Name }
+								data-addr-sender-name={ addrMeta.SenderName }
 								data-addr-email={ addrMeta.Email }
 								data-addr-kind={ addrMeta.MatchKind }
 								data-addr-area={ addrMeta.AreaID }
@@ -384,6 +385,7 @@ templ messageReader(data pageData) {
 									data-addr-id={ addrMeta.RuleID }
 									data-addr-account={ addrMeta.AccountID }
 									data-addr-name={ addrMeta.Name }
+									data-addr-sender-name={ addrMeta.SenderName }
 									data-addr-email={ addrMeta.Email }
 									data-addr-kind={ addrMeta.MatchKind }
 									data-addr-area={ addrMeta.AreaID }
@@ -456,9 +458,9 @@ templ messageReader(data pageData) {
 							</a>
 							<div class="lb-reply-context">
 								if data.Reply.IdentityMatched {
-									You’ll reply from<strong>{ data.Reply.FromAddress }</strong>
+									You’ll reply from<strong>{ data.Reply.FromLabel }</strong>
 								} else {
-									Receive-only alias · replies use<strong>{ data.Reply.FromAddress }</strong>
+									Receive-only alias · replies use<strong>{ data.Reply.FromLabel }</strong>
 								}
 							</div>
 						</div>

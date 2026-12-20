@@ -8,6 +8,7 @@ Built as a single static, CGO-free Go binary with SQLite (+ FTS5) and embedded N
 
 - **Calm views, passive arrival:** `Inbox`, `Later` (with durable return timers), `Reading`, `Receipts`, `Drafts`, `Sent`, and `Archive`. Incoming mail stays untouched in upstream IMAP `INBOX`; explicit actions write back Read/Unread, Archive/Unarchive (`INBOX ↔ Archive`), and Sent IMAP `APPEND` cleanly while hard-blocking auto-purge folders (`Trash`/`Spam`).
 - **Areas, aliases & wildcards:** Group exact aliases, `+tag` rules, wildcard subdomains (`*@mail.example.com`), and one-off sparse overrides into personal Areas (`Personal`, `Work`, etc.).
+- **Sender names:** Set your public name in **Account → Sending identity**. Override it for individual addresses, plus tags, or wildcard rules in **Your addresses**. Compose and replies preview the outgoing name and address. Profile names and private labels are never used as sender names.
 - **Identity-safe sending:** Replies automatically resolve the receiving address when authorized, warn on receive-only aliases, enforce a crash-safe Undo-send window, and never silently fall back `From:` on SMTP rejection.
 - **New senders screening:** Optional per-address screening holds unseen senders out of your Inbox until you accept them (or mute a noisy one-off wildcard address without deleting upstream mail).
 - **Light and dark themes:** Choose **System** (default), **Light**, or **Dark** at the bottom of the mail sidebar or in the Account footer. The choice is saved in this browser and applies to open tabs, including message bodies.

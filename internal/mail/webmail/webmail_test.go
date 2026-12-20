@@ -530,16 +530,18 @@ func TestWebmailM2ReplyComposeDraftsUndoSendAndWriteback(t *testing.T) {
 	}
 
 	accts, _ := svc.Accounts().List(context.Background(), ownerAID)
+	nameResp := ownerA.Post(t, "/account/sender-name", url.Values{"sender_name": {"Alex Smith"}})
+	_ = nameResp.Body.Close()
 	// Add wildcard subdomain rule (can reply via mailbox) and read@ rule (receive-only).
 	for _, r := range []url.Values{
 		{
 			"account_id": {accts[0].ID}, "pattern": {"*@mail.example.com"},
-			"friendly_name": {"Mail subdomain"}, "area_id": {areas[0].ID},
+			"friendly_name": {"Mail subdomain"}, "area_id": {areas[0].ID}, "sender_name": {"Travel Desk"},
 			"default_destination": {"inbox"}, "send_policy": {"via_mailbox"},
 		},
 		{
 			"account_id": {accts[0].ID}, "pattern": {"read@example.com"},
-			"friendly_name": {"Reading"}, "area_id": {areas[0].ID},
+			"friendly_name": {"Reading"}, "area_id": {areas[0].ID}, "sender_name": {"Read Only"},
 			"default_destination": {"reading"}, "send_policy": {"disabled"},
 		},
 	} {
@@ -559,7 +561,7 @@ func TestWebmailM2ReplyComposeDraftsUndoSendAndWriteback(t *testing.T) {
 	repResp := ownerA.Get(t, "/?m="+cabinID+"&reply=1")
 	repHTML, _ := io.ReadAll(repResp.Body)
 	_ = repResp.Body.Close()
-	if !strings.Contains(string(repHTML), `value="travel@mail.example.com"`) {
+	if !strings.Contains(string(repHTML), `value="travel@mail.example.com"`) || !strings.Contains(string(repHTML), `Travel Desk &lt;travel@mail.example.com&gt;`) {
 		t.Fatalf("expected inline reply From prefilled to travel@mail.example.com")
 	}
 
@@ -569,6 +571,10 @@ func TestWebmailM2ReplyComposeDraftsUndoSendAndWriteback(t *testing.T) {
 	_ = roResp.Body.Close()
 	if !strings.Contains(string(roHTML), `value="mail@example.com"`) || !strings.Contains(string(roHTML), "receive-only") {
 		t.Fatalf("expected receive-only fallback notice on read@ reply")
+	}
+
+	if !strings.Contains(string(roHTML), `Alex Smith &lt;mail@example.com&gt;`) || strings.Contains(string(roHTML), `Read Only &lt;`) {
+		t.Fatal("reply should show the fallback mailbox's sender name, not the receive-only alias's")
 	}
 
 	// 3. Save durable draft -> appears in Drafts view!

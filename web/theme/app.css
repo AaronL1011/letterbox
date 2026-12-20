@@ -1136,6 +1136,7 @@ body.lb-body {
 }
 .lb-reply-context strong {
   display: block;
+  overflow-wrap: anywhere;
   color: var(--lb-quiet);
   font-weight: 400;
 }
@@ -1228,6 +1229,25 @@ body.lb-body {
   min-height: 46px;
   border-bottom: 1px solid var(--lb-line);
   font-size: 12px;
+}
+.lb-compose-field:has(#composeFrom) {
+  border-bottom: 0;
+}
+.lb-sender-preview {
+  display: block;
+  padding: 0 0 12px 60px;
+  margin-top: 2px;
+  border-bottom: 1px solid var(--lb-line);
+  font-size: 11px;
+  color: var(--lb-muted);
+  overflow-wrap: anywhere;
+}
+.lb-sender-preview:has(strong:empty) {
+  visibility: hidden;
+}
+.lb-sender-preview strong {
+  color: var(--lb-quiet);
+  font-weight: 500;
 }
 .lb-compose-field label {
   width: 48px;

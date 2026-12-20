@@ -1,6 +1,7 @@
 package sender
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -169,16 +170,48 @@ func (m *Manager) runLoop(ctx context.Context) {
 	}
 }
 
-// ListSendableOptions returns all authorized sending addresses and wildcard patterns for ownerID.
-func (m *Manager) ListSendableOptions(ctx context.Context, ownerID string) ([]SendableOption, error) {
+// Identities is one owner's sending configuration. Compose, replies and the
+// queue resolve the same rules, including concrete addresses under a wildcard.
+type Identities struct {
+	Accounts    []accounts.Account
+	Rules       []addresses.Rule
+	DefaultName string
+}
+
+func (m *Manager) Identities(ctx context.Context, ownerID string) (Identities, error) {
 	accts, err := m.Accounts.List(ctx, ownerID)
 	if err != nil {
-		return nil, err
+		return Identities{}, err
 	}
 	rules, err := m.Addresses.ListRules(ctx, ownerID)
 	if err != nil {
-		return nil, err
+		return Identities{}, err
 	}
+	name, err := m.Addresses.DefaultSenderName(ctx, ownerID)
+	if err != nil {
+		return Identities{}, err
+	}
+	return Identities{Accounts: accts, Rules: rules, DefaultName: name}, nil
+}
+
+// Label is the human-readable From header, never the private mailbox or rule label.
+func (ids Identities) Label(preferredAccountID, addr string) string {
+	_, rule, err := ids.AuthorizeSender(preferredAccountID, addr)
+	if err != nil {
+		return ""
+	}
+	return ids.ruleLabel(rule, strings.ToLower(strings.TrimSpace(addr)))
+}
+
+func (ids Identities) ruleLabel(rule addresses.Rule, addr string) string {
+	if name := cmp.Or(rule.SenderName, ids.DefaultName); name != "" {
+		return name + " <" + addr + ">"
+	}
+	return addr
+}
+
+func (ids Identities) Options(preferredAccountID string) []SendableOption {
+	accts, rules := ids.Accounts, ids.Rules
 	byAcct := make(map[string]accounts.Account, len(accts))
 	for _, a := range accts {
 		byAcct[a.ID] = a
@@ -196,7 +229,7 @@ func (m *Manager) ListSendableOptions(ctx context.Context, ownerID string) ([]Se
 		out = append(out, SendableOption{
 			Address:      addr,
 			AccountID:    a.ID,
-			Label:        addr,
+			Label:        ids.Label(preferredAccountID, addr),
 			SendPolicy:   addresses.SendViaMailbox,
 			PrimaryEmail: addr,
 		})
@@ -215,33 +248,31 @@ func (m *Manager) ListSendableOptions(ctx context.Context, ownerID string) ([]Se
 			continue
 		}
 		seen[pat] = struct{}{}
-		label := pat
-		if r.FriendlyName != "" && !strings.EqualFold(r.FriendlyName, pat) {
-			label = fmt.Sprintf("%s (%s)", pat, r.FriendlyName)
+		// The preferred mailbox's exact rule wins outright. Avoid scanning
+		// all rules again for every alias in a large single-mailbox setup.
+		label := ids.ruleLabel(r, pat)
+		if len(accts) > 1 && r.AccountID != preferredAccountID && r.MatchKind == addresses.MatchExact {
+			label = ids.Label(preferredAccountID, pat)
 		}
 		out = append(out, SendableOption{
 			Address:      pat,
 			AccountID:    r.AccountID,
 			Label:        label,
-			IsWildcard:   r.MatchKind == addresses.MatchWildcardDomain,
+			IsWildcard:   r.MatchKind == addresses.MatchWildcardDomain || r.MatchKind == addresses.MatchPlusTag,
 			SendPolicy:   r.SendPolicy,
 			PrimaryEmail: acct.PrimaryEmail,
 		})
 	}
-	return out, nil
+	return out
 }
 
-// AuthorizeSender validates that fromAddr is explicitly authorized to send on one of ownerID's accounts.
-// Never silently falls back to another From address.
-func (m *Manager) AuthorizeSender(ctx context.Context, ownerID, preferredAccountID, fromAddr string) (accounts.Account, addresses.Rule, error) {
+// AuthorizeSender never silently falls back to another From address.
+func (ids Identities) AuthorizeSender(preferredAccountID, fromAddr string) (accounts.Account, addresses.Rule, error) {
 	addr := strings.ToLower(strings.TrimSpace(fromAddr))
 	if addr == "" || !strings.Contains(addr, "@") || strings.ContainsAny(addr, " <>\r\n") {
 		return accounts.Account{}, addresses.Rule{}, errors.New("enter a valid From email address")
 	}
-	accts, err := m.Accounts.List(ctx, ownerID)
-	if err != nil {
-		return accounts.Account{}, addresses.Rule{}, err
-	}
+	accts := ids.Accounts
 	if len(accts) == 0 {
 		return accounts.Account{}, addresses.Rule{}, errors.New("no connected mailbox available to send mail")
 	}
@@ -261,18 +292,19 @@ func (m *Manager) AuthorizeSender(ctx context.Context, ownerID, preferredAccount
 		}
 	}
 
-	allRules, err := m.Addresses.ListRules(ctx, ownerID)
-	if err != nil {
-		return accounts.Account{}, addresses.Rule{}, err
-	}
-
 	var receiveOnlyErr error
 	for _, a := range ordered {
+		rule, ok := addresses.ResolveRule(ids.Rules, a.ID, "", addr)
 		if strings.EqualFold(a.PrimaryEmail, addr) {
-			return a, addresses.Rule{AccountID: a.ID, SendPolicy: addresses.SendViaMailbox, Pattern: a.PrimaryEmail}, nil
+			// The primary always sends through its mailbox. Only an explicit
+			// primary rule may supply its name, never a catch-all on the domain.
+			primary := addresses.Rule{AccountID: a.ID, SendPolicy: addresses.SendViaMailbox, Pattern: a.PrimaryEmail}
+			if ok && rule.MatchKind == addresses.MatchExact {
+				primary.SenderName = rule.SenderName
+			}
+			return a, primary, nil
 		}
-		// Pass primaryEmail="" so unknown addresses never silently fall back to the mailbox primary rule.
-		if rule, ok := addresses.ResolveRule(allRules, a.ID, "", addr); ok {
+		if ok {
 			if rule.SendPolicy == addresses.SendViaMailbox || rule.SendPolicy == addresses.SendViaIdentity {
 				return a, rule, nil
 			}
@@ -289,7 +321,11 @@ func (m *Manager) AuthorizeSender(ctx context.Context, ownerID, preferredAccount
 // outbound_operation delayed by UndoWindow, deletes the active draft, and wakes the worker.
 func (m *Manager) QueueSend(ctx context.Context, ownerID string, in SendInput) (storage.OutboundOp, error) {
 	from := strings.ToLower(strings.TrimSpace(in.FromAddress))
-	acct, rule, err := m.AuthorizeSender(ctx, ownerID, in.AccountID, from)
+	ids, err := m.Identities(ctx, ownerID)
+	if err != nil {
+		return storage.OutboundOp{}, err
+	}
+	acct, rule, err := ids.AuthorizeSender(in.AccountID, from)
 	if err != nil {
 		return storage.OutboundOp{}, err
 	}
@@ -328,6 +364,7 @@ func (m *Manager) QueueSend(ctx context.Context, ownerID string, in SendInput) (
 		MessageID:  msgID,
 		Date:       time.Now().UTC(),
 		From:       from,
+		FromName:   cmp.Or(rule.SenderName, ids.DefaultName),
 		To:         toList,
 		Cc:         ccList,
 		Subject:    in.Subject,

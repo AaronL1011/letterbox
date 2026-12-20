@@ -24,6 +24,7 @@ type addressButtonMeta struct {
 	RuleID     string
 	AccountID  string
 	Name       string
+	SenderName string
 	Email      string
 	MatchKind  string
 	AreaID     string
@@ -268,6 +269,7 @@ func (s *Service) saveAddressFromDrawer(w http.ResponseWriter, r *http.Request) 
 		AccountID:          accountID,
 		Pattern:            pattern,
 		FriendlyName:       strings.TrimSpace(r.FormValue("friendly_name")),
+		SenderName:         r.PostFormValue("sender_name"),
 		AreaID:             strings.TrimSpace(r.FormValue("area_id")),
 		DefaultDestination: strings.TrimSpace(r.FormValue("default_destination")),
 		SuppressInbox:      r.FormValue("suppress_inbox") == "1",
@@ -283,6 +285,9 @@ func (s *Service) saveAddressFromDrawer(w http.ResponseWriter, r *http.Request) 
 			rule.SendSecretRef = existing.SendSecretRef
 			rule.FallbackSendAddressID = existing.FallbackSendAddressID
 			rule.Signature = existing.Signature
+			if !r.PostForm.Has("sender_name") {
+				rule.SenderName = existing.SenderName
+			}
 			if r.FormValue("can_send") == "1" && existing.SendPolicy == addresses.SendViaIdentity {
 				rule.SendPolicy = addresses.SendViaIdentity
 			}
@@ -374,11 +379,11 @@ func (s *Service) undoAction(w http.ResponseWriter, r *http.Request) {
 
 func buildAddressMetaForMessage(msg storage.CachedMessage, rules []addresses.Rule, acctByID map[string]accounts.Account) addressButtonMeta {
 	acct := acctByID[msg.AccountID]
-	matched, ok := addresses.ResolveRule(rules, msg.AccountID, msg.DeliveredTo, acct.PrimaryEmail)
 	email := strings.ToLower(strings.TrimSpace(msg.DeliveredTo))
 	if email == "" {
 		email = acct.PrimaryEmail
 	}
+	matched, ok := addresses.ResolveRule(rules, msg.AccountID, acct.PrimaryEmail, email)
 	localPart, _, _ := strings.Cut(email, "@")
 	title := email
 	if localPart != "" {
@@ -397,6 +402,7 @@ func buildAddressMetaForMessage(msg storage.CachedMessage, rules []addresses.Rul
 	return addressButtonMeta{
 		AccountID:  msg.AccountID,
 		Name:       title,
+		SenderName: matched.SenderName,
 		Email:      email,
 		MatchKind:  addresses.MatchExact,
 		AreaID:     matched.AreaID,
@@ -431,6 +437,7 @@ func buildAddressMetaForRule(r addresses.Rule, acctByID map[string]accounts.Acco
 		RuleID:     r.ID,
 		AccountID:  r.AccountID,
 		Name:       r.FriendlyName,
+		SenderName: r.SenderName,
 		Email:      r.Pattern,
 		MatchKind:  r.MatchKind,
 		AreaID:     r.AreaID,

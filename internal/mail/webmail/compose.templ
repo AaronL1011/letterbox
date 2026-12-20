@@ -9,6 +9,18 @@ import (
 	"github.com/aaronl1011/letterbox/internal/ui"
 )
 
+templ senderNameSettings(name string) {
+	<form class="stack card" data-gap="s" method="post" action="/account/sender-name" id="sender-name">
+		<h2>Sending identity</h2>
+		<label for="defaultSenderName">Default sender name</label>
+		<div class="cluster">
+			<input id="defaultSenderName" class="input grow" name="sender_name" value={ name } maxlength="100" autocomplete="off" placeholder="Your name" aria-describedby="senderNameHint"/>
+			<button class="btn" type="submit">Save</button>
+		</div>
+		<small class="muted" id="senderNameHint">Recipients see this name next to your email address. Leave it blank to send just the address. You can set a different name for each address in Your addresses.</small>
+	</form>
+}
+
 templ composePageView(data composePageData, mark markState) {
 	@ui.Page("Write a message") {
 		<div class="lb-setup-shell">
@@ -61,6 +73,7 @@ templ composePageView(data composePageData, mark markState) {
 										name="from_address"
 										type="email"
 										list="sendableAddresses"
+										aria-describedby="senderPreview"
 										value={ data.Form.FromAddress }
 										placeholder="mail@example.com"
 										required
@@ -73,6 +86,9 @@ templ composePageView(data composePageData, mark markState) {
 										}
 									</datalist>
 								</div>
+								<output class="lb-sender-preview" id="senderPreview" for="composeFrom">
+									Shown to recipients: <strong>{ data.Form.FromLabel }</strong>
+								</output>
 								<div class="lb-compose-field">
 									<label for="composeTo">To</label>
 									<input
@@ -167,7 +183,7 @@ templ inlineReplyBox(form composeFormState, sendOpts []sender.SendableOption, re
 		<div class="lb-reply-editor-head">
 			<label for="replyFrom">From</label>
 			<select class="lb-identity-select" id="replyFrom" name="from_address">
-				for _, opt := range replySelectOptions(sendOpts, form.FromAddress) {
+				for _, opt := range replySelectOptions(sendOpts, form.FromAddress, form.FromLabel) {
 					<option value={ opt.Address } selected?={ strings.EqualFold(opt.Address, form.FromAddress) }>{ opt.Label }</option>
 				}
 			</select>

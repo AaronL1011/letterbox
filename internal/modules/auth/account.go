@@ -40,10 +40,18 @@ func (a *Auth) accountPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slices.SortFunc(sess, func(x, y listed) int { return y.Seen.Compare(x.Seen) })
-	httpx.Render(w, r, http.StatusOK, accountPage(account{
+	data := account{
 		Email: u.Email, Name: u.Name, Passkeys: viewPasskeys(keys), PasskeysOn: a.wa != nil, Sessions: sess, Current: p.Session,
 		Notice: r.URL.Query().Get("notice"),
-	}))
+	}
+	if a.k.AccountSettings != nil {
+		data.Settings, err = a.k.AccountSettings(ctx)
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+	}
+	httpx.Render(w, r, http.StatusOK, accountPage(data))
 }
 
 func (a *Auth) rename(w http.ResponseWriter, r *http.Request) {

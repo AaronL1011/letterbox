@@ -12,6 +12,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/aaronl1011/letterbox/internal/mail/mimeparse"
 	"github.com/aaronl1011/letterbox/internal/mail/storage"
@@ -52,7 +54,8 @@ type Rule struct {
 	MatchKind             string // exact | wildcard_domain | plus_tag
 	Pattern               string // normalized lowercase, e.g. dev@example.com or *@mail.example.com
 	IsOverride            bool
-	FriendlyName          string
+	FriendlyName          string // private label
+	SenderName            string // public From name; empty inherits the owner's default
 	AreaID                string
 	DefaultDestination    string // inbox | reading | receipts
 	SuppressInbox         bool
@@ -176,14 +179,48 @@ func (s *Store) CreateArea(ctx context.Context, ownerID, name string) (Area, err
 	return a, err
 }
 
+var ErrSenderName = errors.New("sender name must be a single line of 100 characters or fewer")
+
+func senderName(raw string) (string, error) {
+	name := strings.TrimSpace(raw)
+	if !utf8.ValidString(raw) || strings.IndexFunc(raw, unicode.IsControl) >= 0 || utf8.RuneCountInString(name) > 100 {
+		return "", ErrSenderName
+	}
+	return name, nil
+}
+
+func (s *Store) DefaultSenderName(ctx context.Context, ownerID string) (string, error) {
+	var name string
+	err := s.db.Durable.Read(ctx, func(tx *sql.Tx) error {
+		return tx.QueryRowContext(ctx, `SELECT default_name FROM sender_settings WHERE owner_id = ?`, ownerID).Scan(&name)
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return name, err
+}
+
+func (s *Store) SetDefaultSenderName(ctx context.Context, ownerID, raw string) error {
+	name, err := senderName(raw)
+	if err != nil {
+		return err
+	}
+	return s.db.Durable.Write(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO sender_settings (owner_id, default_name) VALUES (?, ?)
+			ON CONFLICT(owner_id) DO UPDATE SET default_name = excluded.default_name`, ownerID, name)
+		return err
+	})
+}
+
+const ruleColumns = `id, owner_id, account_id, match_kind, pattern, is_override, friendly_name, sender_name,
+	area_id, default_destination, suppress_inbox, screen_new_senders,
+	send_policy, send_secret_ref, fallback_send_address_id, signature`
+
 func (s *Store) ListRules(ctx context.Context, ownerID string) ([]Rule, error) {
 	var out []Rule
 	err := s.db.Durable.Read(ctx, func(tx *sql.Tx) error {
 		rows, err := tx.QueryContext(ctx,
-			`SELECT id, owner_id, account_id, match_kind, pattern, is_override, friendly_name,
-			        area_id, default_destination, suppress_inbox, screen_new_senders,
-			        send_policy, send_secret_ref, fallback_send_address_id, signature
-			 FROM address_rules WHERE owner_id = ?
+			`SELECT `+ruleColumns+` FROM address_rules WHERE owner_id = ?
 			 ORDER BY is_override ASC, match_kind ASC, pattern ASC`,
 			ownerID,
 		)
@@ -207,10 +244,7 @@ func (s *Store) ListRulesByAccount(ctx context.Context, ownerID, accountID strin
 	var out []Rule
 	err := s.db.Durable.Read(ctx, func(tx *sql.Tx) error {
 		rows, err := tx.QueryContext(ctx,
-			`SELECT id, owner_id, account_id, match_kind, pattern, is_override, friendly_name,
-			        area_id, default_destination, suppress_inbox, screen_new_senders,
-			        send_policy, send_secret_ref, fallback_send_address_id, signature
-			 FROM address_rules WHERE owner_id = ? AND account_id = ?
+			`SELECT `+ruleColumns+` FROM address_rules WHERE owner_id = ? AND account_id = ?
 			 ORDER BY is_override ASC, match_kind ASC, pattern ASC`,
 			ownerID, accountID,
 		)
@@ -234,10 +268,7 @@ func (s *Store) GetRule(ctx context.Context, ownerID, ruleID string) (Rule, erro
 	var r Rule
 	err := s.db.Durable.Read(ctx, func(tx *sql.Tx) error {
 		row := tx.QueryRowContext(ctx,
-			`SELECT id, owner_id, account_id, match_kind, pattern, is_override, friendly_name,
-			        area_id, default_destination, suppress_inbox, screen_new_senders,
-			        send_policy, send_secret_ref, fallback_send_address_id, signature
-			 FROM address_rules WHERE owner_id = ? AND id = ?`,
+			`SELECT `+ruleColumns+` FROM address_rules WHERE owner_id = ? AND id = ?`,
 			ownerID, ruleID,
 		)
 		var scanErr error
@@ -254,6 +285,10 @@ func (s *Store) UpsertRule(ctx context.Context, r Rule) (Rule, error) {
 	}
 	if r.OwnerID == "" || r.AccountID == "" {
 		return Rule{}, errors.New("owner_id and account_id are required")
+	}
+	r.SenderName, err = senderName(r.SenderName)
+	if err != nil {
+		return Rule{}, err
 	}
 	r.Pattern = pattern
 	if r.MatchKind == "" {
@@ -279,19 +314,16 @@ func (s *Store) UpsertRule(ctx context.Context, r Rule) (Rule, error) {
 				r.ID = newID("addr")
 			}
 		}
-		_, execErr := tx.ExecContext(ctx,
-			`INSERT INTO address_rules(
-				id, owner_id, account_id, match_kind, pattern, is_override, friendly_name,
-				area_id, default_destination, suppress_inbox, screen_new_senders,
-				send_policy, send_secret_ref, fallback_send_address_id, signature,
-				created_at, updated_at
-			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		result, execErr := tx.ExecContext(ctx,
+			`INSERT INTO address_rules(`+ruleColumns+`, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(id) DO UPDATE SET
 				account_id = excluded.account_id,
 				match_kind = excluded.match_kind,
 				pattern = excluded.pattern,
 				is_override = excluded.is_override,
 				friendly_name = excluded.friendly_name,
+				sender_name = excluded.sender_name,
 				area_id = excluded.area_id,
 				default_destination = excluded.default_destination,
 				suppress_inbox = excluded.suppress_inbox,
@@ -300,13 +332,22 @@ func (s *Store) UpsertRule(ctx context.Context, r Rule) (Rule, error) {
 				send_secret_ref = excluded.send_secret_ref,
 				fallback_send_address_id = excluded.fallback_send_address_id,
 				signature = excluded.signature,
-				updated_at = excluded.updated_at`,
-			r.ID, r.OwnerID, r.AccountID, r.MatchKind, r.Pattern, boolInt(r.IsOverride), r.FriendlyName,
+				updated_at = excluded.updated_at
+			WHERE address_rules.owner_id = excluded.owner_id`,
+			r.ID, r.OwnerID, r.AccountID, r.MatchKind, r.Pattern, boolInt(r.IsOverride), r.FriendlyName, r.SenderName,
 			r.AreaID, r.DefaultDestination, boolInt(r.SuppressInbox), boolInt(r.ScreenNewSenders),
 			r.SendPolicy, r.SendSecretRef, r.FallbackSendAddressID, r.Signature,
 			now, now,
 		)
-		return execErr
+		if execErr != nil {
+			return execErr
+		}
+		if n, err := result.RowsAffected(); err != nil {
+			return err
+		} else if n == 0 {
+			return sql.ErrNoRows
+		}
+		return nil
 	})
 	return r, err
 }
@@ -637,7 +678,7 @@ func scanRule(s scanner) (Rule, error) {
 	var r Rule
 	var isOverride, suppress, screen int
 	err := s.Scan(
-		&r.ID, &r.OwnerID, &r.AccountID, &r.MatchKind, &r.Pattern, &isOverride, &r.FriendlyName,
+		&r.ID, &r.OwnerID, &r.AccountID, &r.MatchKind, &r.Pattern, &isOverride, &r.FriendlyName, &r.SenderName,
 		&r.AreaID, &r.DefaultDestination, &suppress, &screen,
 		&r.SendPolicy, &r.SendSecretRef, &r.FallbackSendAddressID, &r.Signature,
 	)

@@ -123,6 +123,8 @@ type Kernel struct {
 	// The app's look (look.go): set by the kernel.Brand and kernel.Shell lines in app.go.
 	Brand ui.Brand  // name and colours; read at registration too (Brand applies first)
 	Shell ui.Layout // every page's frame (nil: ui.DefaultShell)
+	// AccountSettings optionally adds app-specific preferences to the auth account page.
+	AccountSettings func(context.Context) (templ.Component, error)
 
 	// Available after Start.
 	Bus    *bus.Bus

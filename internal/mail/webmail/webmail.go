@@ -161,6 +161,9 @@ func Module(out ...**Service) kernel.Module {
 		k.Handle("GET /mail/stream", k.RequireUser(http.HandlerFunc(svc.stream)))
 
 		// M2: Compose, durable drafts, undo-send queue, and remote IMAP writeback actions.
+		k.AccountSettings = svc.senderSettings
+		k.Handle("POST /account/sender-name", k.RequireUser(http.HandlerFunc(svc.saveSenderName)))
+		k.Handle("POST /mail/sender-preview", k.RequireUser(http.HandlerFunc(svc.senderPreview)))
 		k.Handle("GET /compose", k.RequireUser(http.HandlerFunc(svc.composePage)))
 		k.Handle("POST /mail/drafts/save", k.RequireUser(http.HandlerFunc(svc.saveDraft)))
 		k.Handle("POST /mail/drafts/{id}/delete", k.RequireUser(http.HandlerFunc(svc.deleteDraft)))
@@ -256,6 +259,7 @@ type pageData struct {
 	SelectedAllowImages bool
 	Attachments         []storage.AttachmentMeta
 	Reply               *composeFormState
+	DefaultSenderName   string
 	SendOptions         []sender.SendableOption
 	ShowReply           bool
 	Toast               *toastState
@@ -376,15 +380,15 @@ func (s *Service) buildPageData(r *http.Request) (pageData, error) {
 	if draftCount, dErr := s.store.CountDrafts(ctx, ownerID); dErr == nil && draftCount > 0 {
 		counts["drafts"] = draftCount
 	}
-	accts, err := s.accts.List(ctx, ownerID)
+	ids, err := s.sendMgr.Identities(ctx, ownerID)
 	if err != nil {
 		return pageData{}, err
 	}
+	accts, rules := ids.Accounts, ids.Rules
 	acctByID := make(map[string]accounts.Account, len(accts))
 	for _, a := range accts {
 		acctByID[a.ID] = a
 	}
-	rules, _ := s.addrs.ListRules(ctx, ownerID)
 	screening, _ := s.store.ListScreeningMessages(ctx, ownerID, area)
 	outboundOps, _ := s.store.ListActiveOutbound(ctx, ownerID)
 	rev, err := s.store.CacheRevision(ctx, ownerID)
@@ -417,10 +421,10 @@ func (s *Service) buildPageData(r *http.Request) (pageData, error) {
 			selectedAllowImages = ov.AllowRemoteImages
 		}
 		if !selected.IsSent {
-			rf := s.buildReplyForm(ctx, ownerID, *selected)
+			rf := s.buildReplyForm(ctx, ownerID, *selected, ids)
 			replyForm = &rf
 			if showReply {
-				sendOpts, _ = s.sendMgr.ListSendableOptions(ctx, ownerID)
+				sendOpts = ids.Options(rf.AccountID)
 			}
 		}
 	}
@@ -452,6 +456,7 @@ func (s *Service) buildPageData(r *http.Request) (pageData, error) {
 		SelectedAllowImages: selectedAllowImages,
 		Attachments:         atts,
 		Reply:               replyForm,
+		DefaultSenderName:   ids.DefaultName,
 		SendOptions:         sendOpts,
 		ShowReply:           showReply && replyForm != nil,
 		Toast:               toast,
@@ -850,6 +855,7 @@ func (s *Service) saveAddressRule(w http.ResponseWriter, r *http.Request) {
 		Pattern:            strings.TrimSpace(r.FormValue("pattern")),
 		IsOverride:         r.FormValue("is_override") == "1",
 		FriendlyName:       strings.TrimSpace(r.FormValue("friendly_name")),
+		SenderName:         r.PostFormValue("sender_name"),
 		AreaID:             strings.TrimSpace(r.FormValue("area_id")),
 		DefaultDestination: strings.TrimSpace(r.FormValue("default_destination")),
 		SuppressInbox:      r.FormValue("suppress_inbox") == "1",

@@ -1,1 +1,4 @@
-{}
+{
+  "auth.account.display_name": "Profile name",
+  "auth.account.display_name_placeholder": "Used only in Letterbox"
+}

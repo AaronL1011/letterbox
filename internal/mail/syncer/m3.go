@@ -138,7 +138,7 @@ func (m *Manager) MuteDeliveredAddress(ctx context.Context, ownerID, accountID, 
 	if err != nil {
 		return addresses.Rule{}, 0, err
 	}
-	matched, ok := addresses.ResolveRule(rules, accountID, addr, acct.PrimaryEmail)
+	matched, ok := addresses.ResolveRule(rules, accountID, acct.PrimaryEmail, addr)
 
 	localPart, _, _ := strings.Cut(addr, "@")
 	friendly := addr
@@ -160,6 +160,7 @@ func (m *Manager) MuteDeliveredAddress(ctx context.Context, ownerID, accountID, 
 		SendPolicy:         addresses.SendDisabled,
 	}
 	if ok {
+		rule.SenderName = matched.SenderName
 		if matched.MatchKind == addresses.MatchExact && strings.EqualFold(matched.Pattern, addr) {
 			rule.ID = matched.ID
 			rule.IsOverride = matched.IsOverride

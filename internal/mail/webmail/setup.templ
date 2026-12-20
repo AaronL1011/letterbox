@@ -99,6 +99,9 @@ templ setupPage(data setupPageData, mark markState) {
 											}
 											<span>· { destLabel(r.DefaultDestination, r.SuppressInbox) }</span>
 											<span>· { sendLabel(r.SendPolicy) }</span>
+											if r.SenderName != "" {
+												<span>· Sender name: { r.SenderName }</span>
+											}
 										</div>
 									</div>
 									<div class="lb-item-actions">
@@ -121,7 +124,7 @@ templ setupPage(data setupPageData, mark markState) {
 									<input name="pattern" type="text" placeholder="read@example.com or *@mail.example.com" required/>
 								</label>
 								<label class="lb-field">
-									<span>Friendly name</span>
+									<span>Label (only you see this)</span>
 									<input name="friendly_name" type="text" placeholder="Reading, Shopping, Mail subdomain…"/>
 								</label>
 							</div>
@@ -159,6 +162,12 @@ templ setupPage(data setupPageData, mark markState) {
 										<option value="disabled">Receive-only (reply from mailbox primary)</option>
 										<option value="via_identity">Can reply via dedicated SMTP identity</option>
 									</select>
+								</label>
+							</div>
+							<div class="lb-field-row">
+								<label class="lb-field">
+									<span>Sender name (shown to recipients)</span>
+									<input name="sender_name" maxlength="100" autocomplete="off" placeholder="Use account default"/>
 								</label>
 							</div>
 							<div class="lb-form-actions">

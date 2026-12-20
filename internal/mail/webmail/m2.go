@@ -5,9 +5,12 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
+
+	"github.com/a-h/templ"
 
 	"github.com/aaronl1011/letterbox/internal/mail/addresses"
 	"github.com/aaronl1011/letterbox/internal/mail/live"
@@ -21,6 +24,7 @@ type composeFormState struct {
 	DraftID           string
 	AccountID         string
 	FromAddress       string
+	FromLabel         string
 	ToRaw             string
 	CcRaw             string
 	BccRaw            string
@@ -45,7 +49,42 @@ type composePageData struct {
 	HasAccounts bool
 }
 
-func (s *Service) buildReplyForm(ctx context.Context, ownerID string, msg storage.CachedMessage) composeFormState {
+func (s *Service) senderSettings(ctx context.Context) (templ.Component, error) {
+	p, _ := identity.From(ctx)
+	name, err := s.addrs.DefaultSenderName(ctx, p.Actor)
+	return senderNameSettings(name), err
+}
+
+func (s *Service) saveSenderName(w http.ResponseWriter, r *http.Request) {
+	p, _ := identity.From(r.Context())
+	if err := r.ParseForm(); err != nil || !r.PostForm.Has("sender_name") {
+		http.Error(w, "missing sender name", http.StatusBadRequest)
+		return
+	}
+	if err := s.addrs.SetDefaultSenderName(r.Context(), p.Actor, r.PostForm.Get("sender_name")); err != nil {
+		if errors.Is(err, addresses.ErrSenderName) {
+			http.Redirect(w, r, "/account?notice=invalid", http.StatusSeeOther)
+		} else {
+			httpx.Error(w, r, err)
+		}
+		return
+	}
+	http.Redirect(w, r, "/account?notice=saved", http.StatusSeeOther)
+}
+
+func (s *Service) senderPreview(w http.ResponseWriter, r *http.Request) {
+	p, _ := identity.From(r.Context())
+	ids, err := s.sendMgr.Identities(r.Context(), p.Actor)
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	label := ids.Label(r.PostFormValue("account_id"), r.PostFormValue("from_address"))
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	_, _ = w.Write([]byte(label))
+}
+
+func (s *Service) buildReplyForm(ctx context.Context, ownerID string, msg storage.CachedMessage, ids sender.Identities) composeFormState {
 	form := composeFormState{
 		AccountID:       msg.AccountID,
 		ToRaw:           msg.SenderEmail,
@@ -57,17 +96,23 @@ func (s *Service) buildReplyForm(ctx context.Context, ownerID string, msg storag
 		IdentityMatched: true,
 	}
 
-	acct, err := s.accts.Get(ctx, ownerID, msg.AccountID)
-	if err == nil {
+	for _, acct := range ids.Accounts {
+		if acct.ID != msg.AccountID {
+			continue
+		}
 		form.MailboxEmail = acct.PrimaryEmail
-		rules, _ := s.addrs.ListRulesByAccount(ctx, ownerID, acct.ID)
-		matchedRule := addresses.Rule{}
-		if msg.MatchedRuleID != "" {
-			if r, rErr := s.addrs.GetRule(ctx, ownerID, msg.MatchedRuleID); rErr == nil {
-				matchedRule = r
+		var matchedRule addresses.Rule
+		var rules []addresses.Rule
+		for _, rule := range ids.Rules {
+			if rule.AccountID == acct.ID {
+				rules = append(rules, rule)
+				if rule.ID == msg.MatchedRuleID {
+					matchedRule = rule
+				}
 			}
-		} else if r, ok := addresses.ResolveRule(rules, acct.ID, acct.PrimaryEmail, msg.DeliveredTo); ok {
-			matchedRule = r
+		}
+		if matchedRule.ID == "" {
+			matchedRule, _ = addresses.ResolveRule(rules, acct.ID, acct.PrimaryEmail, msg.DeliveredTo)
 		}
 		attr := addresses.Attribution{
 			DeliveredTo: msg.DeliveredTo,
@@ -83,6 +128,7 @@ func (s *Service) buildReplyForm(ctx context.Context, ownerID string, msg storag
 		if form.FromAddress == "" {
 			form.FromAddress = acct.PrimaryEmail
 		}
+		break
 	}
 
 	// Overlay any existing durable reply draft for this message so reloads/navigation lose nothing.
@@ -102,6 +148,10 @@ func (s *Service) buildReplyForm(ctx context.Context, ownerID string, msg storag
 		form.BodyText = d.BodyText
 	}
 
+	form.FromLabel = ids.Label(form.AccountID, form.FromAddress)
+	if form.FromLabel == "" {
+		form.FromLabel = form.FromAddress
+	}
 	return form
 }
 
@@ -110,16 +160,16 @@ func (s *Service) composePage(w http.ResponseWriter, r *http.Request) {
 	p, _ := identity.From(ctx)
 	ownerID := p.Actor
 
-	opts, err := s.sendMgr.ListSendableOptions(ctx, ownerID)
+	ids, err := s.sendMgr.Identities(ctx, ownerID)
 	if err != nil {
 		http.Error(w, "load sending options", http.StatusInternalServerError)
 		return
 	}
 
 	form := composeFormState{}
-	if len(opts) > 0 {
-		form.FromAddress = opts[0].Address
-		form.AccountID = opts[0].AccountID
+	if len(ids.Accounts) > 0 {
+		form.FromAddress = ids.Accounts[0].PrimaryEmail
+		form.AccountID = ids.Accounts[0].ID
 	}
 
 	if draftID := strings.TrimSpace(r.URL.Query().Get("draft")); draftID != "" {
@@ -140,10 +190,12 @@ func (s *Service) composePage(w http.ResponseWriter, r *http.Request) {
 		}
 	} else if replyID := strings.TrimSpace(r.URL.Query().Get("reply")); replyID != "" {
 		if msg, mErr := s.store.GetMessage(ctx, ownerID, replyID); mErr == nil {
-			form = s.buildReplyForm(ctx, ownerID, msg)
+			form = s.buildReplyForm(ctx, ownerID, msg, ids)
 		}
 	}
 
+	form.FromLabel = ids.Label(form.AccountID, form.FromAddress)
+	opts := ids.Options(form.AccountID)
 	data := composePageData{
 		Form:        form,
 		SendOptions: opts,
@@ -239,12 +291,14 @@ func (s *Service) sendMail(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, err := s.sendMgr.QueueSend(ctx, ownerID, in); err != nil {
 		// Re-render compose with exact validation/authorization error so nothing typed is lost!
-		opts, _ := s.sendMgr.ListSendableOptions(ctx, ownerID)
+		ids, _ := s.sendMgr.Identities(ctx, ownerID)
+		opts := ids.Options(in.AccountID)
 		httpx.Render(w, r, http.StatusUnprocessableEntity, composePageView(composePageData{
 			Form: composeFormState{
 				DraftID:       in.DraftID,
 				AccountID:     in.AccountID,
 				FromAddress:   in.FromAddress,
+				FromLabel:     ids.Label(in.AccountID, in.FromAddress),
 				ToRaw:         in.ToRaw,
 				CcRaw:         in.CcRaw,
 				BccRaw:        in.BccRaw,
@@ -525,7 +579,7 @@ func estimateBodyHeight(bodyText string, isReading bool) int {
 
 // replySelectOptions returns the clean dropdown options for the inline reply From selector,
 // always ensuring the resolved/draft From address (e.g. travel@mail.example.com) is included.
-func replySelectOptions(opts []sender.SendableOption, selected string) []sender.SendableOption {
+func replySelectOptions(opts []sender.SendableOption, selected, label string) []sender.SendableOption {
 	var out []sender.SendableOption
 	hasSelected := false
 	sel := strings.ToLower(strings.TrimSpace(selected))
@@ -539,9 +593,12 @@ func replySelectOptions(opts []sender.SendableOption, selected string) []sender.
 		out = append(out, o)
 	}
 	if sel != "" && !hasSelected {
+		if label == "" {
+			label = sel
+		}
 		out = append([]sender.SendableOption{{
 			Address: sel,
-			Label:   sel,
+			Label:   label,
 		}}, out...)
 	}
 	return out

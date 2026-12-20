@@ -76,6 +76,7 @@ type account struct {
 	PasskeysOn      bool // false on a bare-IP host
 	Sessions        []listed
 	Current, Notice string
+	Settings        templ.Component
 }
 
 templ accountPage(a account) {
@@ -95,6 +96,9 @@ templ accountPage(a account) {
 					<button class="btn">@msg.AccountSave()</button>
 				</div>
 			</form>
+			if a.Settings != nil {
+				@a.Settings
+			}
 			<div class="stack card" data-gap="s">
 				<h2>@msg.AccountPasskeys()</h2>
 				if len(a.Passkeys) == 0 {

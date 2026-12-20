@@ -1,8 +1,10 @@
 package sender_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"net/mail"
 	"strings"
 	"sync"
 	"testing"
@@ -115,8 +117,11 @@ func setupSenderHarness(t *testing.T) (*storage.Store, *accounts.Store, *address
 
 func TestSenderWildcardSendAndAppendSent(t *testing.T) {
 	ctx := context.Background()
-	st, _, _, mgr, tr, ownerID, acct := setupSenderHarness(t)
+	st, _, addrs, mgr, tr, ownerID, acct := setupSenderHarness(t)
 	mgr.UndoWindow = 0
+	if err := addrs.SetDefaultSenderName(ctx, ownerID, "Original Name"); err != nil {
+		t.Fatal(err)
+	}
 
 	var onSentCalled bool
 	mgr.OnSent = func(o, a string) {
@@ -136,6 +141,10 @@ func TestSenderWildcardSendAndAppendSent(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("QueueSend: %v", err)
+	}
+	// Changing the setting during the Undo window must not rewrite queued mail.
+	if err := addrs.SetDefaultSenderName(ctx, ownerID, "New Name"); err != nil {
+		t.Fatal(err)
 	}
 
 	did, err := mgr.ProcessDueOnce(ctx)
@@ -164,6 +173,9 @@ func TestSenderWildcardSendAndAppendSent(t *testing.T) {
 		t.Fatalf("RCPT TO should include To+Cc+Bcc, got %v", tr.sentRcpt[0])
 	}
 	rawStr := string(tr.sentRaw[0])
+	if !strings.Contains(rawStr, `From: "Original Name" <travel@mail.example.com>`) {
+		t.Fatal("queued reply did not retain its original sender name")
+	}
 	if strings.Contains(rawStr, "secret@example.org") {
 		t.Fatalf("Bcc leaked into MIME headers:\n%s", rawStr)
 	}
@@ -172,6 +184,79 @@ func TestSenderWildcardSendAndAppendSent(t *testing.T) {
 	}
 	if len(tr.appended) != 1 {
 		t.Fatalf("expected 1 Sent IMAP APPEND, got %d", len(tr.appended))
+	}
+}
+
+func TestPublicSenderNames(t *testing.T) {
+	ctx := t.Context()
+	_, _, addrs, mgr, tr, owner, acct := setupSenderHarness(t)
+	mgr.UndoWindow = 0
+	setDefault := func(name string) {
+		t.Helper()
+		if err := addrs.SetDefaultSenderName(ctx, owner, name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setRule := func(pattern, name string) {
+		t.Helper()
+		_, err := addrs.UpsertRule(ctx, addresses.Rule{
+			OwnerID: owner, AccountID: acct.ID, Pattern: pattern, SenderName: name,
+			FriendlyName: "Private label", SendPolicy: addresses.SendViaMailbox,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	send := func(addr, want string) {
+		t.Helper()
+		if _, err := mgr.QueueSend(ctx, owner, sender.SendInput{FromAddress: addr, ToRaw: "recipient@example.org"}); err != nil {
+			t.Fatal(err)
+		}
+		if ok, err := mgr.ProcessDueOnce(ctx); !ok || err != nil {
+			t.Fatalf("ProcessDueOnce: %v, %v", ok, err)
+		}
+		i := len(tr.sentRaw) - 1
+		if i < 0 || tr.sentFrom[i] != addr || len(tr.appended) != i+1 || !bytes.Equal(tr.sentRaw[i], tr.appended[i]) {
+			t.Fatal("unexpected SMTP envelope or Sent copy")
+		}
+		msg, err := mail.ReadMessage(bytes.NewReader(tr.sentRaw[i]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		from, err := mail.ParseAddress(msg.Header.Get("From"))
+		if err != nil || from.Address != addr || from.Name != want {
+			t.Fatalf("From = %q (%v), want %q <%s>", msg.Header.Get("From"), err, want, addr)
+		}
+	}
+
+	// Neither the private label nor another owner's default is ever published.
+	if err := addrs.SetDefaultSenderName(ctx, "other", "Other Owner"); err != nil {
+		t.Fatal(err)
+	}
+	send("orders@mail.example.com", "")
+	setDefault("  Aaron Lewis  ")
+	send(acct.PrimaryEmail, "Aaron Lewis")
+	send("orders@mail.example.com", "Aaron Lewis")
+	setRule(acct.PrimaryEmail, "Primary")
+	setRule("*@mail.example.com", "Studio")
+	setRule("orders+*@mail.example.com", "Élodie Martin")
+	setRule("orders+one@mail.example.com", "Studio, Inc.")
+	send(acct.PrimaryEmail, "Primary")
+	send("orders@mail.example.com", "Studio")
+	send("orders+two@mail.example.com", "Élodie Martin")
+	send("orders+one@mail.example.com", "Studio, Inc.")
+	setRule(acct.PrimaryEmail, "")
+	send(acct.PrimaryEmail, "Aaron Lewis")
+	setDefault("")
+	send(acct.PrimaryEmail, "")
+
+	for _, bad := range []string{"Bad\r\nBcc: extra@example.org", "Bad\x00Name", strings.Repeat("a", 101)} {
+		if err := addrs.SetDefaultSenderName(ctx, owner, bad); err == nil {
+			t.Fatal("accepted invalid default name")
+		}
+		if _, err := addrs.UpsertRule(ctx, addresses.Rule{OwnerID: owner, AccountID: acct.ID, Pattern: acct.PrimaryEmail, SenderName: bad}); err == nil {
+			t.Fatal("accepted invalid rule name")
+		}
 	}
 }
 

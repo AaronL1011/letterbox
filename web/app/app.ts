@@ -115,6 +115,7 @@ function openEditAddressModal(trigger: HTMLElement | null): void {
 	const ruleIDInput = document.getElementById("addrRuleID") as HTMLInputElement | null;
 	const isOverrideInput = document.getElementById("addrIsOverride") as HTMLInputElement | null;
 	const nameInput = document.getElementById("addrName") as HTMLInputElement | null;
+	const senderName = document.getElementById("addrSenderName") as HTMLInputElement | null;
 	const emailInput = document.getElementById("addrEmail") as HTMLInputElement | null;
 	const accountInput = document.getElementById("addrAccount") as HTMLInputElement | HTMLSelectElement | null;
 	const accountRow = document.getElementById("addrAccountRow");
@@ -155,6 +156,7 @@ function openEditAddressModal(trigger: HTMLElement | null): void {
 		if (ruleIDInput) ruleIDInput.value = ruleID;
 		if (isOverrideInput) isOverrideInput.value = d.addrOverride === "1" ? "1" : "0";
 		if (nameInput) nameInput.value = name;
+		if (senderName) senderName.value = d.addrSenderName || "";
 		if (emailInput) {
 			emailInput.value = email;
 			emailInput.readOnly = true;
@@ -170,6 +172,47 @@ function openEditAddressModal(trigger: HTMLElement | null): void {
 	}
 
 	if (!dlg.open) dlg.showModal();
+}
+
+// Only send the address and mailbox for lookup, never the draft or recipients.
+function initSenderPreview(): void {
+	const from = document.querySelector<HTMLInputElement>("#composeFrom");
+	const account = from?.form?.querySelector<HTMLInputElement>('input[name="account_id"]');
+	const preview = document.querySelector<HTMLElement>("#senderPreview strong");
+	if (!from || !account || !preview) return;
+
+	let timer: number | undefined;
+	let pending: AbortController | undefined;
+	from.addEventListener("input", () => {
+		window.clearTimeout(timer);
+		pending?.abort();
+		preview.textContent = "";
+		if (!from.validity.valid) return;
+		const address = from.value.trim().toLowerCase();
+		const option = Array.from(from.list?.options ?? []).find((o) => o.value === address);
+		if (option) {
+			preview.textContent = option.label;
+			return;
+		}
+		// A concrete wildcard or plus-tag address isn't in the datalist.
+		timer = window.setTimeout(async () => {
+			pending = new AbortController();
+			const { signal } = pending;
+			try {
+				const response = await fetch("/mail/sender-preview", {
+					method: "POST",
+					body: new URLSearchParams({ account_id: account.value, from_address: address }),
+					signal,
+					redirect: "error",
+				});
+				if (!response.ok) return;
+				const label = await response.text();
+				if (!signal.aborted) preview.textContent = label;
+			} catch {
+				// The server still checks the identity when the message is sent.
+			}
+		}, 200);
+	});
 }
 
 function initDialogs(): void {
@@ -393,6 +436,7 @@ function boot(): void {
 	initSidebarToggle();
 	initMailStream();
 	initBodyFrames();
+	initSenderPreview();
 	initDialogs();
 	initToasts();
 	initKeyboardShortcuts();

@@ -76,7 +76,7 @@ templ mailDialogs(data pageData) {
 			</header>
 			<div class="lb-dialog-body">
 				<label class="lb-field">
-					<span class="lb-field-label">Name</span>
+					<span class="lb-field-label">Label (only you see this)</span>
 					<input name="friendly_name" id="addrName" required placeholder="e.g. Travel"/>
 				</label>
 				<label class="lb-field">
@@ -116,6 +116,11 @@ templ mailDialogs(data pageData) {
 						</select>
 					</label>
 				</div>
+				<label class="lb-field">
+					<span class="lb-field-label">Sender name (optional)</span>
+					<input name="sender_name" id="addrSenderName" maxlength="100" autocomplete="off" placeholder={ senderPlaceholder(data.DefaultSenderName) }/>
+					<small>Shown to recipients. Leave blank to use your <a class="lb-inline-link" href="/account#sender-name">account default</a>.</small>
+				</label>
 				<div class="lb-checkbox-stack">
 					<label class="lb-checkbox-row">
 						<input name="can_send" id="addrCanSend" type="checkbox" value="1"/>
@@ -241,6 +246,13 @@ templ mailDialogs(data pageData) {
 	</div>
 }
 
+func senderPlaceholder(name string) string {
+	if name == "" {
+		return "Email address only"
+	}
+	return name
+}
+
 templ addressDrawerItem(r addresses.Rule, data pageData) {
 	{{
 		meta := buildAddressMetaForRule(r, data.AccountByID)
@@ -253,6 +265,7 @@ templ addressDrawerItem(r addresses.Rule, data pageData) {
 		data-addr-id={ meta.RuleID }
 		data-addr-account={ meta.AccountID }
 		data-addr-name={ meta.Name }
+		data-addr-sender-name={ meta.SenderName }
 		data-addr-email={ meta.Email }
 		data-addr-kind={ meta.MatchKind }
 		data-addr-area={ meta.AreaID }
@@ -295,6 +308,7 @@ templ screeningCard(q storage.CachedMessage, data pageData) {
 				data-addr-id={ meta.RuleID }
 				data-addr-account={ meta.AccountID }
 				data-addr-name={ meta.Name }
+				data-addr-sender-name={ meta.SenderName }
 				data-addr-email={ meta.Email }
 				data-addr-kind={ meta.MatchKind }
 				data-addr-area={ meta.AreaID }
