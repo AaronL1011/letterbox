@@ -191,6 +191,7 @@ func Module(out ...**Service) kernel.Module {
 
 		// Account setup, auto-discovery, areas, and address rules.
 		k.Handle("GET /setup", k.RequireUser(http.HandlerFunc(svc.setupPage)))
+		k.Handle("POST /setup/accounts/{id}/aliases", k.RequireUser(http.HandlerFunc(svc.configureAliases)))
 		k.Handle("POST /setup/discover", k.RequireUser(http.HandlerFunc(svc.discoverServer)))
 		k.Handle("POST /setup/accounts", k.RequireUser(http.HandlerFunc(svc.connectAccount)))
 		k.Handle("POST /setup/accounts/{id}/sync", k.RequireUser(http.HandlerFunc(svc.syncAccountNow)))
@@ -261,6 +262,8 @@ type pageData struct {
 	Selected            *storage.CachedMessage
 	SelectedIndex       int
 	SelectedAllowImages bool
+	SourceFolder        string
+	RestoreUnavailable  bool
 	Attachments         []storage.AttachmentMeta
 	Reply               *composeFormState
 	DefaultSenderName   string
@@ -275,6 +278,7 @@ type pageData struct {
 }
 
 type setupPageData struct {
+	Aliases     map[string]syncer.AliasReport
 	Areas       []addresses.Area
 	AreaNames   map[string]string
 	Accounts    []accounts.Account
@@ -426,10 +430,20 @@ func (s *Service) buildPageData(r *http.Request) (pageData, error) {
 	var atts []storage.AttachmentMeta
 	var replyForm *composeFormState
 	var sendOpts []sender.SendableOption
-	var selectedAllowImages bool
+	var selectedAllowImages, restoreUnavailable bool
+	var sourceFolder string
 	showReply := r.URL.Query().Get("reply") == "1" || r.URL.Query().Get("reply") == "all"
 	if selected != nil {
 		atts, _ = s.store.ListAttachments(ctx, ownerID, selected.LocalMsgID)
+		if rec, err := s.store.LookupIdentityByLocalID(ctx, ownerID, selected.LocalMsgID); err == nil {
+			sourceFolder = rec.MailboxName
+		}
+		if selected.View == "archive" {
+			restoreUnavailable, err = s.syncMgr.RestoreUnavailable(ctx, ownerID, selected.AccountID, selected.LocalMsgID)
+			if err != nil {
+				return pageData{}, err
+			}
+		}
 		if ov, found, oErr := s.store.GetWorkflowOverride(ctx, ownerID, selected.LocalMsgID); oErr == nil && found {
 			selectedAllowImages = ov.AllowRemoteImages
 		}
@@ -472,17 +486,18 @@ func (s *Service) buildPageData(r *http.Request) (pageData, error) {
 		Selected:            selected,
 		SelectedIndex:       selectedIdx,
 		SelectedAllowImages: selectedAllowImages,
-		Attachments:         atts,
-		Reply:               replyForm,
-		DefaultSenderName:   ids.DefaultName,
-		SendOptions:         sendOpts,
-		ShowReply:           replyForm != nil && replyForm.Inline,
-		Toast:               toast,
-		OpenDialog:          strings.TrimSpace(r.URL.Query().Get("dialog")),
-		Notice:              strings.TrimSpace(r.URL.Query().Get("notice")),
-		ErrorMsg:            strings.TrimSpace(r.URL.Query().Get("err")),
-		MobileReading:       selectedID != "" && selected != nil,
-		Revision:            rev,
+		SourceFolder:        sourceFolder, RestoreUnavailable: restoreUnavailable,
+		Attachments:       atts,
+		Reply:             replyForm,
+		DefaultSenderName: ids.DefaultName,
+		SendOptions:       sendOpts,
+		ShowReply:         replyForm != nil && replyForm.Inline,
+		Toast:             toast,
+		OpenDialog:        strings.TrimSpace(r.URL.Query().Get("dialog")),
+		Notice:            strings.TrimSpace(r.URL.Query().Get("notice")),
+		ErrorMsg:          strings.TrimSpace(r.URL.Query().Get("err")),
+		MobileReading:     selectedID != "" && selected != nil,
+		Revision:          rev,
 	}, nil
 }
 
@@ -651,11 +666,19 @@ func (s *Service) loadSetupData(ctx context.Context, ownerID string, form *conne
 	if err != nil {
 		return setupPageData{}, err
 	}
+	aliases := make(map[string]syncer.AliasReport, len(accts))
+	for _, a := range accts {
+		aliases[a.ID], err = s.syncMgr.AliasStatus(ctx, ownerID, a.ID)
+		if err != nil {
+			return setupPageData{}, err
+		}
+	}
 	f := defaultConnectForm(areas)
 	if form != nil {
 		f = *form
 	}
 	return setupPageData{
+		Aliases:     aliases,
 		Areas:       areas,
 		AreaNames:   areaNames,
 		Accounts:    accts,
@@ -834,6 +857,31 @@ func (s *Service) connectAccount(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/setup?notice="+url.QueryEscape("Connected "+acct.PrimaryEmail+" — syncing mail now."), http.StatusSeeOther)
 }
 
+func (s *Service) configureAliases(w http.ResponseWriter, r *http.Request) {
+	p, _ := identity.From(r.Context())
+	id := r.PathValue("id")
+	if _, err := s.accts.Get(r.Context(), p.Actor, id); err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "invalid form", http.StatusBadRequest)
+		return
+	}
+	if err := s.syncMgr.SetAliasChoice(r.Context(), p.Actor, id, r.PostForm.Get("folder"), r.PostForm.Get("choice")); err != nil {
+		http.Redirect(w, r, "/setup?err="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, "/setup?notice=Alias+folder+settings+saved.+Sync+requested.#aliases-"+id, http.StatusSeeOther)
+}
+
+func (s *Service) offerAliasSync(r *http.Request, rule addresses.Rule) error {
+	if r.PostForm.Get("alias_sync") == "on" && (rule.MatchKind == addresses.MatchWildcardDomain || rule.MatchKind == addresses.MatchPlusTag) {
+		return s.syncMgr.SetAliasChoice(r.Context(), rule.OwnerID, rule.AccountID, "", "on")
+	}
+	return nil
+}
+
 func (s *Service) syncAccountNow(w http.ResponseWriter, r *http.Request) {
 	p, _ := identity.From(r.Context())
 	id := r.PathValue("id")
@@ -842,8 +890,8 @@ func (s *Service) syncAccountNow(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	s.syncMgr.TriggerSync(acct.ID)
-	http.Redirect(w, r, "/setup?notice="+url.QueryEscape("Sync requested for "+acct.PrimaryEmail+"."), http.StatusSeeOther)
+	s.syncMgr.SyncNow(acct.ID)
+	http.Redirect(w, r, "/setup?notice="+url.QueryEscape("Sync requested for "+acct.PrimaryEmail+". Refresh to see the latest check."), http.StatusSeeOther)
 }
 
 func (s *Service) deleteAccount(w http.ResponseWriter, r *http.Request) {
@@ -896,6 +944,10 @@ func (s *Service) saveAddressRule(w http.ResponseWriter, r *http.Request) {
 	saved, err := s.addrs.UpsertRule(r.Context(), rule)
 	if err != nil {
 		http.Redirect(w, r, "/setup?err="+url.QueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	if err := s.offerAliasSync(r, saved); err != nil {
+		http.Redirect(w, r, "/setup?err=Rule+saved.+Enable+alias+folders+in+setup.", http.StatusSeeOther)
 		return
 	}
 	// Immediately re-attribute synced messages for this account so new rules take effect right away.

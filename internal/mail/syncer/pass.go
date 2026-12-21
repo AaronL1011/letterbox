@@ -24,6 +24,8 @@ type syncPass struct {
 	folders       map[string]inventory
 	revision      uint64
 	pendingUnread map[string]bool
+	aliasReport   *AliasReport
+	aliasOnly     bool
 }
 
 func (p *syncPass) scan(ctx context.Context, sess Session, targets []folderTarget) error {
@@ -37,6 +39,9 @@ func (p *syncPass) scan(ctx context.Context, sess Session, targets []folderTarge
 		if err != nil {
 			if t.required || ctx.Err() != nil {
 				return fmt.Errorf("scan %s: %w", t.name, err)
+			}
+			if t.alias != nil {
+				t.alias.failed()
 			}
 			p.manager.log.Debug("syncer: optional mailbox unavailable", "mailbox", t.name, "err", err)
 			continue

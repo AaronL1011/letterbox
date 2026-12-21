@@ -153,6 +153,8 @@ type imapSession struct {
 	canIdle        bool
 	closeMu        sync.Once
 	selected       string
+	namespaces     *imap.NamespaceData
+	plainList      bool
 	inbox, scanned inboxCheckpoint
 }
 

@@ -46,7 +46,7 @@ func (m *Manager) MarkUnread(ctx context.Context, ownerID, localMsgID string, un
 }
 
 // ArchiveMessage optimistically moves a message into Archive locally, records a durable
-// workflow_override so cache rebuilds preserve it, enqueues an IMAP INBOX -> Archive
+// workflow_override so cache rebuilds preserve it, enqueues a source -> Archive
 // writeback (never targeting Trash/Spam), publishes SSE, and wakes the account worker.
 func (m *Manager) ArchiveMessage(ctx context.Context, ownerID, localMsgID string) error {
 	msg, err := m.store.GetMessage(ctx, ownerID, localMsgID)
@@ -83,13 +83,26 @@ func (m *Manager) ArchiveMessage(ctx context.Context, ownerID, localMsgID string
 	return nil
 }
 
-// UnarchiveMessage moves an archived message back to its inbox/rule view locally,
-// clears the durable archive override, enqueues an IMAP Archive -> INBOX move,
-// publishes SSE, and wakes the account worker.
+// UnarchiveMessage restores the original source unless the owner explicitly
+// requests INBOX after a folder disappeared or was replaced.
 func (m *Manager) UnarchiveMessage(ctx context.Context, ownerID, localMsgID string) error {
+	return m.RestoreMessage(ctx, ownerID, localMsgID, false)
+}
+
+const restoreInboxPayload = `{"destination":"INBOX"}`
+
+func (m *Manager) RestoreMessage(ctx context.Context, ownerID, localMsgID string, inbox bool) error {
 	msg, err := m.store.GetMessage(ctx, ownerID, localMsgID)
 	if err != nil {
 		return err
+	}
+	payload := ""
+	if inbox {
+		payload = restoreInboxPayload
+	} else if unavailable, err := m.RestoreUnavailable(ctx, ownerID, msg.AccountID, localMsgID); err != nil {
+		return err
+	} else if unavailable {
+		return errors.New("original folder unavailable; open Archive to restore to INBOX instead")
 	}
 	destView := "inbox"
 	if msg.MatchedRuleID != "" {
@@ -101,11 +114,12 @@ func (m *Manager) UnarchiveMessage(ctx context.Context, ownerID, localMsgID stri
 		destView = dec.Destination
 	}
 	if err := m.store.EnqueueRemoteMutation(ctx, storage.RemoteMutation{
-		ID:         newID("mut"),
-		OwnerID:    ownerID,
-		AccountID:  msg.AccountID,
-		LocalMsgID: localMsgID,
-		Op:         "unarchive",
+		ID:          newID("mut"),
+		OwnerID:     ownerID,
+		AccountID:   msg.AccountID,
+		LocalMsgID:  localMsgID,
+		Op:          "unarchive",
+		PayloadJSON: payload,
 	}); err != nil {
 		return err
 	}
@@ -169,6 +183,16 @@ func (p *syncPass) drainRemoteMutations(ctx context.Context, sess Session) (bool
 			if err := m.store.MarkRemoteMutationFailed(ctx, mut.ID, err.Error()); err != nil {
 				return false, err
 			}
+			// The original destination can disappear between clicking Undo
+			// and the worker waking. Put the still-archived copy back where
+			// the owner can explicitly choose INBOX instead.
+			if mut.Op == "unarchive" && errors.Is(err, errRestoreUnavailable) {
+				rev, updateErr := m.store.UpdateMessageView(ctx, mut.OwnerID, mut.LocalMsgID, "archive")
+				if updateErr != nil {
+					return false, updateErr
+				}
+				p.revision = rev
+			}
 			continue
 		}
 		backoff := time.Duration(1<<min(mut.Attempts, 5)) * 5 * time.Second
@@ -179,6 +203,8 @@ func (p *syncPass) drainRemoteMutations(ctx context.Context, sess Session) (bool
 	}
 	return rescan, nil
 }
+
+var errRestoreUnavailable = errors.New("original alias folder unavailable")
 
 type permanentMutationError struct{ err error }
 
@@ -194,7 +220,7 @@ func (p *syncPass) applyOneMutation(ctx context.Context, ws WriteSession, mut st
 		}
 		return err
 	}
-	if rec.AccountID != acct.ID || rec.UIDValidity <= 0 || rec.UID <= 0 {
+	if mut.OwnerID != acct.OwnerID || rec.AccountID != acct.ID || rec.UIDValidity <= 0 || rec.UID <= 0 {
 		return permanentMutationError{errors.New("invalid remote UID")}
 	}
 
@@ -221,10 +247,39 @@ func (p *syncPass) applyOneMutation(ctx context.Context, ws WriteSession, mut st
 		}
 		return ws.MoveMessage(ctx, rec.MailboxName, uint32(rec.UIDValidity), uint32(rec.UID), dest, acct.SupportsMOVE)
 	case "unarchive":
-		if strings.EqualFold(rec.MailboxName, "INBOX") {
-			return nil // already in INBOX
+		// A superseded archive intent or a local-only mute has nothing
+		// upstream to move. Never pull a live copy out of another folder.
+		if rec.MailboxName != acct.ArchiveMailbox {
+			return nil
 		}
-		return ws.MoveMessage(ctx, rec.MailboxName, uint32(rec.UIDValidity), uint32(rec.UID), "INBOX", acct.SupportsMOVE)
+		dest := "INBOX"
+		if mut.PayloadJSON != restoreInboxPayload {
+			name, validity, err := p.manager.aliasReturn(ctx, acct, mut.LocalMsgID)
+			if err != nil {
+				return err
+			}
+			if name != "" {
+				to, ok := p.folders[name]
+				if p.aliasReport != nil && p.aliasReport.ListFailed {
+					return errRestoreUnavailable
+				}
+				if p.aliasReport == nil || !p.aliasReport.Folders[name].active() || IsUnsafeAutoPurgeMailbox(name) || (ok && to.meta.UIDValidity != validity) {
+					return permanentMutationError{errRestoreUnavailable}
+				}
+				fs, capable := ws.(FolderSession)
+				if !ok || !capable {
+					return errRestoreUnavailable
+				}
+				// A second client might have replaced the destination since LIST.
+				current, err := fs.FolderStatus(ctx, name)
+				if err != nil || current.Validity != validity {
+					p.aliasReport.Folders[name].failed()
+					return errRestoreUnavailable
+				}
+				dest = name
+			}
+		}
+		return ws.MoveMessage(ctx, rec.MailboxName, uint32(rec.UIDValidity), uint32(rec.UID), dest, acct.SupportsMOVE)
 	default:
 		return permanentMutationError{fmt.Errorf("unknown remote mutation op %q", mut.Op)}
 	}

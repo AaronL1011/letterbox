@@ -1,6 +1,6 @@
 # Letterbox — implementation roadmap
 
-Development after [v1](PLAN.md). M5 completed plain-text composition and sending. M6 changes how the editor and mailbox work together. M7–M9 cover retrieval, address management and scale.
+Development after [v1](PLAN.md). M5 completed plain-text composition and sending. M6 brings provider-sorted alias mail into Letterbox. M7 changes how the editor and mailbox work together. M8–M10 cover retrieval, address management and scale.
 
 ## M5 — Complete compose, reply and forward
 
@@ -17,7 +17,16 @@ Development after [v1](PLAN.md). M5 completed plain-text composition and sending
 
 **Verify:** Reply all from an alias, attach a PDF, reload, send, undo and reopen. Check the recipients, From, body, file and reply headers survive. Verify Bcc stays out of delivered headers.
 
-## M6 — Rebuild the composer and refine daily use
+## M6 — Provider-sorted alias mail
+
+[Detailed M6 scope: folder discovery, delivery order and acceptance tests](docs/m6.md)
+
+- [x] Discover existing and newly created IMAP folders for wildcard and plus-tag deliveries without requiring a rule per folder or an INBOX event.
+- [x] Verify the recipient per message, apply normal routing and reply safeguards, and show alias sync health separately from INBOX status.
+- [x] Preserve the actual source folder for read/unread, Archive and Undo. Keep arrival and local organisation passive upstream.
+- [ ] **Live Docker acceptance:** Enable on an existing Migadu account. Recover mail already filed outside INBOX, receive a brand-new alias and a repeat delivery without manual sync, and confirm restore returns the message to its original folder in another client.
+
+## M7 — Rebuild the composer and refine daily use
 
 Desktop: a compose sheet over the mailbox, not a trip away from it. Mobile: the same draft in a full-screen editor with a reachable send bar.
 
@@ -42,7 +51,7 @@ Attach   Format   Signature        Saved just now   Discard  Send ▾
 
 **Verify:** Minimise a formatted reply, open another message, resume offline, reconnect and schedule it. Check the received message in both HTML and plain-text clients.
 
-## M7 — Search, threads and bulk triage
+## M8 — Search, threads and bulk triage
 
 - [ ] Replace the 120-row list/search cap with stable cursor pagination. Show indexing progress and add filters for sender, receiving alias or wildcard, Area, date, unread, star and attachment filename.
 - [ ] Group Inbox and Sent using message references, not subject alone. Collapse older messages and quoted history. Keep reply identity and actions tied to the selected copy.
@@ -51,7 +60,7 @@ Attach   Format   Signature        Saved just now   Discard  Send ▾
 
 **Verify:** Find an invoice beyond the first 120 results, open its correspondence and bulk-archive a filtered selection without touching another Area.
 
-## M8 — Address management and purpose-specific views
+## M9 — Address management and purpose-specific views
 
 - [ ] Add **Create and copy** to Your addresses for existing catch-alls. Choose local part, Area and destination together. Show send permission without implying provider provisioning.
 - [ ] Open an address from any message to see first/last use, senders and related mail across views. Show **Why is this here?** with the matching rule, its scope and a reversible edit. Keep untouched wildcard matches out of settings.
@@ -60,9 +69,9 @@ Attach   Format   Signature        Saved just now   Discard  Send ▾
 
 **Verify:** Route one shop’s promotions away from Inbox, retain support replies and invoices, then reverse the rule without affecting the same sender at another address.
 
-## M9 — Large mailboxes and recovery
+## M10 — Large mailboxes and recovery
 
 - [ ] Backfill history in resumable batches behind new mail. Avoid full-folder flag scans where provider capabilities allow. Measure initial sync, search latency, memory and disk at 100,000+ messages across providers.
-- [ ] Export and import Areas, address rules and sender decisions without credentials. Test outages, upgrades and full restores with real-sized fixtures. Check keyboard, screen reader and mobile flows throughout M5–M9.
+- [ ] Export and import Areas, address rules and sender decisions without credentials. Test outages, upgrades and full restores with real-sized fixtures. Check keyboard, screen reader and mobile flows throughout M5–M10.
 
 **Verify:** Interrupt a backfill, resume it and restore to a fresh installation. Compare message counts, drafts, rules and reminders; verify ordinary mail remains usable in another IMAP client.

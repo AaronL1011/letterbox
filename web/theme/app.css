@@ -940,6 +940,46 @@ body.lb-body {
 .lb-inline-form input {
   flex: 1;
 }
+.lb-alias-settings,
+.lb-delivery-details {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--lb-muted);
+  overflow-wrap: anywhere;
+  margin: 8px 0;
+}
+.lb-alias-settings {
+  background: var(--lb-soft);
+  padding: 12px;
+  border-radius: 8px;
+}
+.lb-alias-settings strong {
+  color: var(--lb-ink);
+}
+.lb-alias-settings p {
+  margin: 3px 0;
+}
+.lb-alias-settings summary,
+.lb-delivery-details summary {
+  cursor: pointer;
+}
+.lb-alias-settings .lb-inline-form,
+.lb-alias-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+}
+.lb-alias-settings select {
+  max-width: 100%;
+  font: inherit;
+}
+.lb-alias-row {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--lb-line);
+}
 
 @media (max-width: 640px) {
   .lb-discover-row,

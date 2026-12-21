@@ -97,10 +97,19 @@ Back up before upgrading. Stop the old process before starting the new one: run 
 - **Sent copy pending:** SMTP already accepted the message. Only saving to the IMAP Sent folder is retried, with backoff. The client checks the original Message-ID in Sent first. Do not resend the message to fix the missing copy.
 - **Archive support:** The server must support MOVE or UIDPLUS. Letterbox refuses a mailbox-wide EXPUNGE, which could delete other mail marked for deletion by another client.
 
+### Alias folders
+
+After upgrading the image with the existing data volume and secret key, open **Setup → Connected mailboxes**. Under the receiving mailbox choose **Enable alias folders**. The control appears after saving a wildcard (`*@mail.example.com`) or plus-tag (`mail+*@example.com`) rule for that account. No reconnect, DNS change, IMAP subscription or manual move is required. Existing accounts stay opted out until enabled.
+
+- Letterbox checks personal top-level folders and direct children of INBOX, including unsubscribed folders. It reads selected delivery headers before downloading matching messages. System folders and deeper trees are excluded. For a folder called `shop`, only deliveries matching the corresponding `shop@mail.example.com` or `mail+shop@example.com` candidate are automatically imported.
+- Use **Review folders** to inspect unmatched counts, ignore a folder, or bind a folder for deliveries with no identifiable recipient. Binding is not sending permission and requires reply confirmation. Turning off alias discovery hides those copies locally; it doesn't delete server mail.
+- **Sync now** requests a fresh check. Refresh Setup to see the separate folder check time and any failures. The worker normally checks for new folders about every 30 seconds. History is processed newest first in batches. Servers without LIST-STATUS rotate through individual STATUS requests; large accounts or slow providers can take longer.
+- To verify a Docker upgrade, check an existing delivery, send to a new alias twice without manual sync, and verify that Archive → Restore returns a copy to its original folder in another client. If the folder disappeared or was replaced, explicitly choose **Restore to INBOX instead**. Never disconnect the mailbox to force a rescan.
+
 ### Upstream safety & deletion semantics
 
 - **Passive on arrival:** Letterbox never moves incoming mail out of upstream `INBOX` automatically (`Reading`, `Receipts`, `Later`, `New senders`, and `Mute address` are local durable state).
-- **Explicit writeback only:** Only Read/Unread, Archive/Unarchive (`INBOX ↔ Archive`), and Sent IMAP `APPEND` write back to IMAP. `Trash`, `Spam`, `Junk`, and `Deleted*` folders are hard-blocked against automatic purge targets.
+- **Explicit writeback only:** Only Read/Unread, Archive/Unarchive (original INBOX or alias folder ↔ Archive), and Sent IMAP `APPEND` write back to IMAP. `Trash`, `Spam`, `Junk`, and `Deleted*` folders are hard-blocked against automatic purge targets.
 - **Disconnecting a mailbox:** Clicking **Remove** on an account in `/setup` stops its sync worker, deletes its local durable rows, encrypted credential, cached mail, and unreferenced blobs—it **never** deletes mail on your IMAP server.
 - **Blob garbage collection:** Runs automatically every hour (`15m` grace window) or on demand via `letterbox gc [--now]`.
 

@@ -385,10 +385,10 @@ func (s *Service) archiveMessage(w http.ResponseWriter, r *http.Request) {
 
 func (s *Service) unarchiveMessage(w http.ResponseWriter, r *http.Request) {
 	s.handleMessageMutationWithToast(w, r, func(ctx context.Context, ownerID, msgID string) (toastState, error) {
-		if err := s.syncMgr.UnarchiveMessage(ctx, ownerID, msgID); err != nil {
+		if err := s.syncMgr.RestoreMessage(ctx, ownerID, msgID, r.PostFormValue("restore_inbox") == "1"); err != nil {
 			return toastState{}, err
 		}
-		return toastState{Message: "Moved to inbox", UndoAction: "archive", UndoID: msgID}, nil
+		return toastState{Message: "Restored", UndoAction: "archive", UndoID: msgID}, nil
 	}, true)
 }
 

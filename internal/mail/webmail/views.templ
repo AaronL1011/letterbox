@@ -287,11 +287,24 @@ templ messageReader(data pageData) {
 					@navIcon("back")
 				</a>
 				if data.Selected.View == "archive" {
-					<form method="post" action={ templ.SafeURL("/mail/messages/" + url.PathEscape(data.Selected.LocalMsgID) + "/unarchive") } data-shortcut-archive="1">
+					<form
+						method="post"
+						action={ templ.SafeURL("/mail/messages/" + url.PathEscape(data.Selected.LocalMsgID) + "/unarchive") }
+						if !data.RestoreUnavailable {
+							data-shortcut-archive="1"
+						}
+					>
 						<input type="hidden" name="return_url" value={ mailURL(data.View, data.Area, data.Query, data.Selected.LocalMsgID) }/>
+						if data.RestoreUnavailable {
+							<input type="hidden" name="restore_inbox" value="1"/>
+						}
 						<button class="lb-text-button" type="submit">
 							@navIcon("archive")
-							<span>Move to inbox</span>
+							if data.RestoreUnavailable {
+								<span>Original folder unavailable · Restore to INBOX instead</span>
+							} else {
+								<span>Restore</span>
+							}
 						</button>
 					</form>
 				} else if !data.Selected.IsSent {
@@ -425,6 +438,13 @@ templ messageReader(data pageData) {
 						</div>
 						<time class="lb-message-date">{ formatFullTime(data.Selected.ReceivedAt) }</time>
 					</div>
+				}
+				if data.SourceFolder != "" && !data.Selected.IsSent {
+					<details class="lb-delivery-details">
+						<summary>Delivery details</summary>
+						<div>IMAP folder: { data.SourceFolder }</div>
+						<div>{ data.Selected.AttributionEvidence }</div>
+					</details>
 				}
 				<iframe
 					class="lb-body-frame"

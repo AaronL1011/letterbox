@@ -37,7 +37,7 @@ templ setupPage(data setupPageData, mark markState) {
 					@connectMailboxForm(data.Form, data.Areas, "")
 				</section>
 				<!-- Section 2: Connected mailboxes -->
-				<section class="lb-setup-card" aria-labelledby="connected-heading">
+				<section id="alias-folders" class="lb-setup-card" aria-labelledby="connected-heading">
 					<h2 id="connected-heading">Connected mailboxes</h2>
 					if len(data.Accounts) == 0 {
 						<p class="lb-muted-line">No mailboxes connected yet.</p>
@@ -77,6 +77,9 @@ templ setupPage(data setupPageData, mark markState) {
 										</form>
 									</div>
 								</li>
+								if report:=data.Aliases[a.ID];report.Compatible || report.Enabled {
+									<li>@aliasFolders(a.ID, report)</li>
+								}
 							}
 						</ul>
 					}
@@ -111,6 +114,9 @@ templ setupPage(data setupPageData, mark markState) {
 									<div class="lb-item-actions">
 										if acct, ok := data.AccountByID[r.AccountID]; !ok || acct.PrimaryEmail != r.Pattern {
 											<form method="post" action={ templ.SafeURL("/setup/addresses/" + r.ID + "/delete") }>
+												if r.MatchKind!=addresses.MatchExact && data.Aliases[r.AccountID].Enabled {
+													<small>Removing this rule hides folder mail it alone covers. Server copies stay intact.</small>
+												}
 												<button class="lb-btn-ghost" type="submit">Remove</button>
 											</form>
 										}
@@ -173,6 +179,7 @@ templ setupPage(data setupPageData, mark markState) {
 									<input name="sender_name" maxlength="100" autocomplete="off" placeholder="Use account default"/>
 								</label>
 							</div>
+							@aliasFolderOffer()
 							<div class="lb-form-actions">
 								<button class="lb-btn-primary" type="submit">Save address rule</button>
 							</div>

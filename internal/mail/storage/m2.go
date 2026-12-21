@@ -308,6 +308,18 @@ func (s *Store) EnqueueRemoteMutation(ctx context.Context, m RemoteMutation) err
 			view := "archive"
 			if m.Op == "unarchive" {
 				view = ""
+			} else {
+				// The ledger will follow the move. Commit its origin with the
+				// intent so even an immediate Undo knows where to return.
+				if _, err := tx.ExecContext(ctx, `DELETE FROM alias_returns WHERE owner_id=? AND account_id=? AND local_msg_id=? AND EXISTS (
+					SELECT 1 FROM identity_ledger WHERE owner_id=? AND local_msg_id=? AND mailbox_name='INBOX')`, m.OwnerID, m.AccountID, m.LocalMsgID, m.OwnerID, m.LocalMsgID); err != nil {
+					return err
+				}
+				if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO alias_returns(owner_id,account_id,local_msg_id,name,uidvalidity)
+					SELECT i.owner_id,i.account_id,i.local_msg_id,i.mailbox_name,i.uidvalidity FROM identity_ledger i JOIN accounts a ON a.id=i.account_id AND a.owner_id=i.owner_id
+					WHERE i.owner_id=? AND i.account_id=? AND i.local_msg_id=? AND i.mailbox_name NOT IN ('INBOX',a.sent_mailbox,a.archive_mailbox)`, m.OwnerID, m.AccountID, m.LocalMsgID); err != nil {
+					return err
+				}
 			}
 			if err := setWorkflowTx(ctx, tx, m.OwnerID, m.LocalMsgID, view); err != nil {
 				return err

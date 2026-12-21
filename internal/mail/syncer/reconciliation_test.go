@@ -137,6 +137,34 @@ func TestPendingIntentAndUIDGeneration(t *testing.T) {
 	})
 }
 
+func TestWildcardAfterDeliveryToPrimaryMailbox(t *testing.T) {
+	f := newMailboxFixture(t)
+	ctx := t.Context()
+	// The provider expanded the alias before stamping Delivered-To.
+	f.inbox.msgs[2] = RemoteMessage{UID: 2, Raw: []byte("Delivered-To: mail@example.com\r\n" +
+		"From: sender@example.org\r\nTo: audiowizard@mail.example.com\r\n" +
+		"Message-ID: <wildcard@example.org>\r\nSubject: Test\r\n\r\nbody")}
+	f.sync()
+	before := f.one("inbox")
+	if before.DeliveredTo != f.acct.PrimaryEmail || !before.Unread {
+		t.Fatalf("before wildcard: delivered to %q, unread=%v", before.DeliveredTo, before.Unread)
+	}
+
+	rule, err := f.mgr.addrs.UpsertRule(ctx, addresses.Rule{
+		OwnerID: f.acct.OwnerID, AccountID: f.acct.ID, AreaID: f.rule.AreaID,
+		Pattern: "*@mail.example.com", DefaultDestination: addresses.DestInbox,
+	})
+	f.check(err)
+	_, err = f.mgr.ReattributeAccount(ctx, f.acct.OwnerID, f.acct.ID)
+	f.check(err)
+	after := f.one("inbox")
+	if after.LocalMsgID != before.LocalMsgID || !after.Unread || after.MatchedRuleID != rule.ID ||
+		after.DeliveredTo != "audiowizard@mail.example.com" || after.AttributionConfidence != addresses.ConfidenceHeaderInferred {
+		t.Fatalf("after wildcard: id=%q unread=%v rule=%q recipient=%q confidence=%q",
+			after.LocalMsgID, after.Unread, after.MatchedRuleID, after.DeliveredTo, after.AttributionConfidence)
+	}
+}
+
 func TestDistinctCopiesAndRouting(t *testing.T) {
 	f := newMailboxFixture(t)
 	f.sent.msgs[7] = testLetter(7, "original")

@@ -1,0 +1,94 @@
+package webmail
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/aaronl1011/letterbox/internal/mail/syncer"
+)
+
+templ aliasFolderOffer() {
+	<label class="lb-checkbox-row">
+		<input type="checkbox" name="alias_sync" value="on"/>
+		<span>For wildcard or +tag rules, enable <a class="lb-inline-link" href="/setup#alias-folders">alias folders</a> on this mailbox. Recommended for Migadu. Checks existing and new folder mail without moving it.</span>
+	</label>
+}
+
+func aliasCheckTime(unix int64) string {
+	if unix == 0 {
+		return "Waiting for first check"
+	}
+	return "Checked " + time.Unix(unix, 0).UTC().Format("2 Jan 15:04:05 UTC")
+}
+
+templ aliasFolders(id string, r syncer.AliasReport) {
+	{{ action := templ.SafeURL("/setup/accounts/" + id + "/aliases") }}
+	<div id={ "aliases-" + id } class="lb-alias-settings">
+		<form class="lb-inline-form" method="post" action={ action }>
+			<div>
+				<strong>Alias folders</strong>
+				if !r.Compatible {
+					<p>Paused. Add a wildcard or +tag address to resume.</p>
+				} else if !r.Enabled {
+					<p>Check existing and new IMAP folders for mail to your wildcard and +tag addresses. Recommended for Migadu. Nothing moves on the server.</p>
+				} else {
+					<p>{ fmt.Sprintf("%d folders matched · %s",r.Matched(),aliasCheckTime(r.Checked)) }</p>
+					if r.Backlog {
+						<p>Checking remaining mail in the background…</p>
+					}
+					if r.Problem!="" {
+						<p class="lb-item-err" role="status">{ r.Problem } Use Sync now to retry.</p>
+					}
+				}
+			</div>
+			if !r.Enabled {
+				<button type="submit" name="choice" value="on" class="lb-btn-secondary">Enable alias folders</button>
+			}
+		</form>
+		if r.Enabled {
+			<details>
+				<summary>Review folders</summary>
+				<p>Only matching deliveries appear in Letterbox. Binding a folder also includes messages with no identifiable recipient, and asks you to confirm replies. Ignoring a folder hides its mail here, not on the server.</p>
+				for name,f:=range r.Folders {
+					<div class="lb-alias-row">
+						<div>
+							<strong>{ name }</strong>
+							if f.Missing {
+								<p>Missing · checking again</p>
+							} else if f.Excluded!="" {
+								<p>{ f.Excluded }</p>
+							} else if f.Choice=="ignore" {
+								<p>Ignored</p>
+							} else {
+								<p>{ fmt.Sprintf("%d matched · %s",f.Matched,aliasCheckTime(f.Checked)) }</p>
+								if f.Remaining>0 || f.Unresolved>0 {
+									<p>{ fmt.Sprintf("%d pending · %d without a match",f.Remaining,f.Unresolved) }</p>
+								}
+								if f.Problem!="" {
+									<p class="lb-item-err">{ f.Problem }</p>
+								}
+							}
+						</div>
+						if !f.Missing && f.Excluded=="" {
+							<form class="lb-inline-form" method="post" action={ action }>
+								<input type="hidden" name="folder" value={ name }/>
+								<select name="choice" aria-label={ "Handling for " + name }>
+									<option value="">Match headers only</option>
+									for _,candidate:=range f.Candidates {
+										<option value={ candidate } selected?={ candidate==f.Choice }>Bind to { candidate }</option>
+									}
+									<option value="ignore" selected?={ f.Choice=="ignore" }>Ignore folder</option>
+								</select>
+								<button type="submit" class="lb-btn-secondary">Save</button>
+							</form>
+						}
+					</div>
+				}
+				<form class="lb-inline-form" method="post" action={ action }>
+					<p>Turning this off hides alias-folder mail from Letterbox. Server copies stay intact.</p>
+					<button name="choice" value="off" class="lb-btn-ghost" type="submit">Turn off</button>
+				</form>
+			</details>
+		}
+	</div>
+}

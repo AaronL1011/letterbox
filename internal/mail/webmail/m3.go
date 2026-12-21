@@ -304,6 +304,10 @@ func (s *Service) saveAddressFromDrawer(w http.ResponseWriter, r *http.Request) 
 		redirectBack(w, r, view, area, selectedID, "", err.Error())
 		return
 	}
+	if err := s.offerAliasSync(r, saved); err != nil {
+		redirectBack(w, r, view, area, selectedID, "", "Rule saved. Enable alias folders in setup.")
+		return
+	}
 	if _, err := s.syncMgr.ReattributeAccount(r.Context(), p.Actor, saved.AccountID); err != nil {
 		redirectBack(w, r, view, area, selectedID, "", "Address saved, but existing messages could not all be updated. Save it again to retry.")
 		return

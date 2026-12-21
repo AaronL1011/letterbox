@@ -210,6 +210,11 @@ func (s *Store) PurgeAccountCache(ctx context.Context, ownerID, accountID string
 			return err
 		}
 		if _, err := tx.ExecContext(ctx,
+			`DELETE FROM alias_scans WHERE owner_id = ? AND account_id = ?`,
+			ownerID, accountID); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx,
 			`DELETE FROM mailboxes WHERE owner_id = ? AND account_id = ?`,
 			ownerID, accountID); err != nil {
 			return err
@@ -240,6 +245,8 @@ func (s *Store) DeleteAccount(ctx context.Context, ownerID, accountID string) (G
 
 	if err := s.Durable.Write(ctx, func(tx *sql.Tx) error {
 		for _, stmt := range []string{
+			`DELETE FROM alias_preferences WHERE owner_id = ? AND account_id = ?`,
+			`DELETE FROM alias_returns WHERE owner_id = ? AND account_id = ?`,
 			`DELETE FROM remote_mutations WHERE owner_id = ? AND account_id = ?`,
 			`DELETE FROM outbound_operations WHERE owner_id = ? AND account_id = ?`,
 			`DELETE FROM drafts WHERE owner_id = ? AND account_id = ?`,

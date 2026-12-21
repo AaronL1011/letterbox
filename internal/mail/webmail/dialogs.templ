@@ -83,6 +83,7 @@ templ mailDialogs(data pageData) {
 					<input name="pattern" id="addrEmail" required placeholder="e.g. travel@mail.example.com"/>
 					<small id="addressDomainHint"></small>
 				</label>
+				@aliasFolderOffer()
 				if len(data.Accounts) > 1 {
 					<label class="lb-field" id="addrAccountRow">
 						<span class="lb-field-label">Mailbox account</span>

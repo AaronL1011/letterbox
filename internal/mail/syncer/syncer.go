@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/aaronl1011/letterbox/internal/mail/accounts"
@@ -34,14 +35,15 @@ const (
 
 // Manager supervises one long-lived IMAP sync/IDLE worker per active account.
 type Manager struct {
-	store    *storage.Store
-	accts    *accounts.Store
-	addrs    *addresses.Store
-	broker   *live.Broker
-	backend  Backend
-	log      *slog.Logger
-	initMax  int
-	idleWait time.Duration
+	store     *storage.Store
+	accts     *accounts.Store
+	addrs     *addresses.Store
+	broker    *live.Broker
+	backend   Backend
+	log       *slog.Logger
+	initMax   int
+	idleWait  time.Duration
+	aliasWait time.Duration
 
 	mu        sync.Mutex
 	rootCtx   context.Context
@@ -52,9 +54,11 @@ type Manager struct {
 }
 
 type workerHandle struct {
-	cancel context.CancelFunc
-	wakeCh chan struct{}
-	doneCh chan struct{}
+	requested atomic.Bool
+	manual    atomic.Bool
+	cancel    context.CancelFunc
+	wakeCh    chan struct{}
+	doneCh    chan struct{}
 }
 
 // NewManager creates a syncer manager. If backend is nil, IMAPBackend is used.
@@ -74,17 +78,18 @@ func NewManager(
 	}
 	rootCtx, cancel := context.WithCancel(context.Background())
 	return &Manager{
-		store:    store,
-		accts:    accts,
-		addrs:    addrs,
-		broker:   broker,
-		backend:  backend,
-		log:      log,
-		initMax:  defaultInitialWindow,
-		idleWait: idleRestartInterval,
-		rootCtx:  rootCtx,
-		cancel:   cancel,
-		workers:  make(map[string]*workerHandle),
+		store:     store,
+		accts:     accts,
+		addrs:     addrs,
+		broker:    broker,
+		backend:   backend,
+		log:       log,
+		initMax:   defaultInitialWindow,
+		idleWait:  idleRestartInterval,
+		aliasWait: 30 * time.Second,
+		rootCtx:   rootCtx,
+		cancel:    cancel,
+		workers:   make(map[string]*workerHandle),
 	}
 }
 
@@ -166,10 +171,21 @@ func (m *Manager) StopAccount(accountID string) {
 
 // TriggerSync wakes the account's worker immediately (interrupting IDLE if active).
 func (m *Manager) TriggerSync(accountID string) {
+	m.wake(accountID, false)
+}
+
+// SyncNow also retries failed alias checks without waiting for backoff.
+func (m *Manager) SyncNow(accountID string) { m.wake(accountID, true) }
+
+func (m *Manager) wake(accountID string, manual bool) {
 	m.mu.Lock()
 	h := m.workers[accountID]
 	m.mu.Unlock()
 	if h != nil {
+		if manual {
+			h.manual.Store(true)
+		}
+		h.requested.Store(true)
 		select {
 		case h.wakeCh <- struct{}{}:
 		default:
@@ -234,7 +250,7 @@ func (m *Manager) runWorker(ctx context.Context, ownerID, accountID string, h *w
 		}
 
 		backoff = 2 * time.Second
-		sessionErr := m.runSessionLoop(ctx, acct, sess, h.wakeCh)
+		sessionErr := m.runSessionLoop(ctx, acct, sess, h)
 		_ = sess.Close()
 		if ctx.Err() != nil {
 			return
@@ -248,7 +264,9 @@ func (m *Manager) runWorker(ctx context.Context, ownerID, accountID string, h *w
 	}
 }
 
-func (m *Manager) runSessionLoop(ctx context.Context, acct accounts.Account, sess Session, wakeCh <-chan struct{}) error {
+func (m *Manager) runSessionLoop(ctx context.Context, acct accounts.Account, sess Session, h *workerHandle) error {
+	var nextAliases, nextFull time.Time
+	var timerOnly bool
 	for {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -258,28 +276,50 @@ func (m *Manager) runSessionLoop(ctx context.Context, acct accounts.Account, ses
 		if err != nil {
 			return err
 		}
-		if _, err := m.syncWithSession(ctx, fresh, sess); err != nil {
+		requested := h.requested.Swap(false)
+		cycle := &syncCycle{aliasesOnly: timerOnly && !requested, force: h.manual.Swap(false)}
+		if _, err := m.syncCycle(ctx, fresh, sess, cycle); err != nil {
 			return err
 		}
-		_ = m.accts.UpdateSyncStatus(ctx, fresh.OwnerID, fresh.ID, "active", "", time.Now().UTC())
+		if !cycle.aliasesOnly {
+			_ = m.accts.UpdateSyncStatus(ctx, fresh.OwnerID, fresh.ID, "active", "", time.Now().UTC())
+			nextFull = time.Now().Add(m.idleWait)
+			if s, ok := sess.(*imapSession); ok && !s.canIdle {
+				nextFull = time.Now().Add(min(m.idleWait, 45*time.Second))
+			}
+		}
+		switch {
+		case !cycle.enabled:
+			nextAliases = time.Time{}
+		case cycle.backlog:
+			nextAliases = time.Now().Add(2 * time.Second)
+		case nextAliases.IsZero() || !time.Now().Before(nextAliases):
+			jitter := time.Duration(time.Now().Nanosecond()%11-5) * m.aliasWait / 100
+			nextAliases = time.Now().Add(m.aliasWait + jitter)
+		}
 
-		// Select INBOX and enter IDLE until a server push, manual wake, or 20m cycle.
+		// INBOX notifications must not postpone a discovery deadline.
 		if _, err := sess.Select(ctx, "INBOX"); err != nil {
 			return fmt.Errorf("select INBOX for idle: %w", err)
 		}
-		wait := m.idleWait
+		wait := max(time.Second, time.Until(nextFull))
 		if next, ok, err := m.store.NextRemoteRetry(ctx, acct.ID); err != nil {
 			return err
 		} else if ok {
 			wait = min(wait, max(time.Until(next), time.Second))
 		}
-		if err := sess.Idle(ctx, wait, wakeCh); err != nil {
+		aliasTimer := !nextAliases.IsZero() && time.Until(nextAliases) < wait
+		if aliasTimer {
+			wait = max(time.Millisecond, time.Until(nextAliases))
+		}
+		if err := sess.Idle(ctx, wait, h.wakeCh); err != nil {
 			return err
 		}
+		timerOnly = aliasTimer && !time.Now().Before(nextAliases)
 	}
 }
 
-// SyncAccountOnce connects, runs one full incremental sync across INBOX / Sent / Archive,
+// SyncAccountOnce connects, runs one incremental sync including opted-in aliases,
 // and closes the session. Useful for tests and synchronous manual syncs.
 func (m *Manager) SyncAccountOnce(ctx context.Context, acct accounts.Account) (int, error) {
 	password, err := m.accts.Password(ctx, acct.OwnerID, acct.SecretRef)
@@ -304,22 +344,46 @@ func (m *Manager) SyncAccountOnce(ctx context.Context, acct accounts.Account) (i
 
 type folderTarget struct {
 	name       string
-	specialUse string // inbox | sent | archive
+	specialUse string // inbox | sent | archive | alias
 	required   bool
+	alias      *AliasFolder
 }
 
+type syncCycle struct{ aliasesOnly, force, enabled, backlog bool }
+
 func (m *Manager) syncWithSession(ctx context.Context, acct accounts.Account, sess Session) (int, error) {
+	return m.syncCycle(ctx, acct, sess, &syncCycle{force: true})
+}
+
+func (m *Manager) syncCycle(ctx context.Context, acct accounts.Account, sess Session, cycle *syncCycle) (int, error) {
+	pass := &syncPass{manager: m, account: acct, aliasOnly: cycle.aliasesOnly}
+	defer pass.publish()
+	rules, err := m.addrs.ListRulesByAccount(ctx, acct.OwnerID, acct.ID)
+	if err != nil {
+		return 0, fmt.Errorf("load address rules: %w", err)
+	}
+	aliases, err := pass.planAliases(ctx, sess, rules, cycle.force)
+	if err != nil {
+		return 0, err
+	}
+	cycle.enabled = pass.aliasReport != nil
+	if cycle.aliasesOnly && len(aliases) == 0 {
+		if cycle.enabled {
+			cycle.backlog = pass.aliasReport.Backlog
+		}
+		return 0, pass.finishAliases(ctx)
+	}
 	targets := []folderTarget{
 		{name: "INBOX", specialUse: "inbox", required: true},
 	}
-	if acct.SentMailbox != "" && !strings.EqualFold(acct.SentMailbox, "INBOX") {
+	if !cycle.aliasesOnly && acct.SentMailbox != "" && !strings.EqualFold(acct.SentMailbox, "INBOX") {
 		targets = append(targets, folderTarget{name: acct.SentMailbox, specialUse: "sent", required: false})
 	}
 	if acct.ArchiveMailbox != "" && !strings.EqualFold(acct.ArchiveMailbox, "INBOX") && !strings.EqualFold(acct.ArchiveMailbox, acct.SentMailbox) {
 		targets = append(targets, folderTarget{name: acct.ArchiveMailbox, specialUse: "archive", required: false})
 	}
 
-	pass := &syncPass{manager: m, account: acct}
+	targets = append(targets, aliases...)
 	if err := pass.scan(ctx, sess, targets); err != nil {
 		return 0, err
 	}
@@ -335,11 +399,6 @@ func (m *Manager) syncWithSession(ctx context.Context, acct accounts.Account, se
 	if err := pass.loadPendingFlags(ctx); err != nil {
 		return 0, err
 	}
-	rules, err := m.addrs.ListRulesByAccount(ctx, acct.OwnerID, acct.ID)
-	if err != nil {
-		return 0, fmt.Errorf("load address rules: %w", err)
-	}
-	defer pass.publish()
 	totalChanges := 0
 	for _, t := range targets {
 		if _, ok := pass.folders[t.name]; !ok {
@@ -348,12 +407,21 @@ func (m *Manager) syncWithSession(ctx context.Context, acct accounts.Account, se
 		n, err := m.syncMailbox(ctx, pass, rules, sess, t)
 		totalChanges += n
 		if err != nil {
+			if t.alias != nil {
+				t.alias.failed()
+			}
 			if !t.required {
 				m.log.Debug("syncer: optional mailbox skipped", "account", acct.PrimaryEmail, "mailbox", t.name, "err", err)
 				continue
 			}
 			return totalChanges, fmt.Errorf("sync %s: %w", t.name, err)
 		}
+	}
+	if err := pass.finishAliases(ctx); err != nil {
+		return totalChanges, err
+	}
+	if cycle.enabled {
+		cycle.backlog = pass.aliasReport.Backlog
 	}
 	// Initial downloads can overlap an address edit. The edit's re-attribution
 	// only saw rows present at that point; include any late arrivals as well.
@@ -436,7 +504,7 @@ func (m *Manager) syncMailbox(
 
 	// Bound initial window to the most recent m.initMax messages when starting fresh.
 	windowUIDs := allUIDs
-	if !reset && prevLastUID == 0 && len(windowUIDs) > m.initMax {
+	if target.alias == nil && !reset && prevLastUID == 0 && len(windowUIDs) > m.initMax {
 		windowUIDs = windowUIDs[len(windowUIDs)-m.initMax:]
 	}
 
@@ -469,6 +537,18 @@ func (m *Manager) syncMailbox(
 			missingUIDs = append(missingUIDs, u)
 		}
 	}
+	var progress AliasFolder
+	if target.alias != nil {
+		progress = *target.alias
+		fs, ok := sess.(FolderSession)
+		if !ok {
+			return changes, errors.New("alias header fetch unavailable")
+		}
+		missingUIDs, err = progress.inspect(ctx, pass, fs, rules, meta.UIDValidity, missingUIDs)
+		if err != nil {
+			return changes, err
+		}
+	}
 	for i := 0; i < len(missingUIDs); i += fetchBatchSize {
 		end := min(i+fetchBatchSize, len(missingUIDs))
 		batch := missingUIDs[i:end]
@@ -476,9 +556,21 @@ func (m *Manager) syncMailbox(
 		if err != nil {
 			return changes, fmt.Errorf("fetch batch: %w", err)
 		}
+		if target.alias != nil {
+			seen := make(map[uint32]bool)
+			for _, rm := range fetched {
+				if !slices.Contains(batch, rm.UID) || seen[rm.UID] {
+					return changes, errIncompleteAlias
+				}
+				seen[rm.UID] = true
+			}
+			if len(seen) != len(batch) {
+				return changes, errIncompleteAlias
+			}
+		}
 		for _, rm := range fetched {
 			if err := m.ingestMessage(ctx, pass, rules, target, mailboxID, meta.UIDValidity, rm); err != nil {
-				if !errors.Is(err, errMalformed) {
+				if target.alias != nil || !errors.Is(err, errMalformed) {
 					return changes, err
 				}
 				m.log.Warn("syncer: skip malformed message", "account", acct.PrimaryEmail, "uid", rm.UID, "err", err)
@@ -489,7 +581,10 @@ func (m *Manager) syncMailbox(
 	}
 
 	// 3. Reconcile \Seen flags on existing UIDs in this mailbox.
-	if len(knownUIDs) > 0 {
+	// Inventory the core folders for move detection, but don't refetch
+	// their flags every time we download a batch of alias history.
+	checkFlags := !pass.aliasOnly || (target.alias != nil && (progress.Remaining == 0 || progress.Stamp != progress.Completed))
+	if checkFlags && len(knownUIDs) > 0 {
 		existingList := make([]uint32, 0, len(knownUIDs))
 		for u := range knownUIDs {
 			existingList = append(existingList, u)
@@ -535,6 +630,18 @@ func (m *Manager) syncMailbox(
 	}); err != nil {
 		return changes, err
 	}
+	if target.alias != nil {
+		progress.Matched = len(knownUIDs) + len(missingUIDs)
+		progress.Unresolved = len(allUIDs) - progress.Matched - progress.Remaining
+		if len(allUIDs) == 0 {
+			progress.Low, progress.High = 0, 0
+		}
+		progress.Completed = progress.Stamp
+		progress.Completed.Validity = meta.UIDValidity
+		progress.Checked = time.Now().Unix()
+		progress.Problem, progress.RetryAt = "", 0
+		*target.alias = progress
+	}
 	return changes, nil
 }
 
@@ -553,20 +660,40 @@ func (m *Manager) ingestMessage(
 	if len(rm.Raw) == 0 {
 		return fmt.Errorf("%w: empty raw body", errMalformed)
 	}
-	rawBlobHash, err := m.store.PutBlob(ctx, acct.OwnerID, "message/rfc822", rm.Raw)
-	if err != nil {
-		return fmt.Errorf("store raw eml: %w", err)
-	}
-
 	parsed, err := mimeparse.Parse(rm.Raw)
 	if err != nil {
 		return fmt.Errorf("%w: %w", errMalformed, err)
+	}
+	var attr addresses.Attribution
+	isSent := target.specialUse == "sent"
+	switch {
+	case target.alias != nil:
+		var accept bool
+		attr, accept = target.alias.attribute(acct, rules, parsed)
+		if !accept {
+			return errIncompleteAlias
+		}
+	case isSent:
+		attr = addresses.AttributeSent(rules, acct.ID, acct.PrimaryEmail, parsed)
+	default:
+		attr = addresses.AttributeInbound(rules, acct.ID, acct.PrimaryEmail, parsed)
+	}
+	rawBlobHash, err := m.store.PutBlob(ctx, acct.OwnerID, "message/rfc822", rm.Raw)
+	if err != nil {
+		return fmt.Errorf("store raw eml: %w", err)
 	}
 
 	// Resolve stable local_msg_id from durable identity_ledger (reusing existing ID on UIDVALIDITY reset or cross-folder move).
 	localMsgID, err := pass.resolveLocalMsgID(ctx, parsed.MessageID, target.name, uidValidity, rm.UID)
 	if err != nil {
 		return err
+	}
+	// A bound Bcc delivery carries no visible alias when moved to Archive.
+	if target.specialUse == "archive" && pass.aliasReport != nil && len(parsed.To)+len(parsed.Cc) == 0 {
+		attr, err = m.archivedAlias(ctx, acct, localMsgID, pass.aliasReport, rules, parsed, attr)
+		if err != nil {
+			return err
+		}
 	}
 
 	// Store attachments and inline CID parts in owner-scoped content-addressed blobs.
@@ -614,15 +741,6 @@ func (m *Manager) ingestMessage(
 	}
 	if sanitizedHTML == "" {
 		sanitizedHTML = sanitize.PlainTextToHTML(parsed.TextBody)
-	}
-
-	// Mailbox-scoped attribution.
-	var attr addresses.Attribution
-	isSent := target.specialUse == "sent"
-	if isSent {
-		attr = addresses.AttributeSent(rules, acct.ID, acct.PrimaryEmail, parsed)
-	} else {
-		attr = addresses.AttributeInbound(rules, acct.ID, acct.PrimaryEmail, parsed)
 	}
 
 	// Compute local view (honoring durable workflow_overrides, passive routing, and per-address new-sender screening).
@@ -721,6 +839,7 @@ func (m *Manager) ingestMessage(
 // ReattributeAccount re-runs mailbox-scoped delivery attribution for all cached messages
 // belonging to accountID after the user adds or edits address rules.
 func (m *Manager) ReattributeAccount(ctx context.Context, ownerID, accountID string) (int, error) {
+	defer m.TriggerSync(accountID)
 	acct, err := m.accts.Get(ctx, ownerID, accountID)
 	if err != nil {
 		return 0, err
@@ -730,7 +849,12 @@ func (m *Manager) ReattributeAccount(ctx context.Context, ownerID, accountID str
 		return 0, err
 	}
 
+	aliases, err := m.AliasStatus(ctx, ownerID, accountID)
+	if err != nil {
+		return 0, err
+	}
 	type msgRow struct {
+		folder     string
 		id         string
 		rawBlobKey string
 		isSent     bool
@@ -739,10 +863,10 @@ func (m *Manager) ReattributeAccount(ctx context.Context, ownerID, accountID str
 	var rows []msgRow
 	err = m.store.Cache().Read(ctx, func(tx *sql.Tx) error {
 		q, err := tx.QueryContext(ctx,
-			`SELECT m.local_msg_id, m.raw_blob_key, m.is_sent, COALESCE((
-				SELECT b.special_use FROM message_memberships mm JOIN mailboxes b ON b.id = mm.mailbox_id
-				WHERE mm.local_msg_id = m.local_msg_id AND mm.owner_id = m.owner_id AND mm.uidvalidity = b.uidvalidity LIMIT 1
-			), 'inbox') FROM messages m WHERE m.owner_id = ? AND m.account_id = ?`,
+			`SELECT m.local_msg_id,m.raw_blob_key,m.is_sent,COALESCE(b.special_use,'inbox'),COALESCE(b.name,'') FROM messages m
+			LEFT JOIN mailboxes b ON b.id=(SELECT b2.id FROM message_memberships mm JOIN mailboxes b2 ON b2.id=mm.mailbox_id
+			WHERE mm.local_msg_id=m.local_msg_id AND mm.owner_id=m.owner_id AND mm.uidvalidity=b2.uidvalidity LIMIT 1)
+			WHERE m.owner_id=? AND m.account_id=?`,
 			ownerID, accountID,
 		)
 		if err != nil {
@@ -752,7 +876,7 @@ func (m *Manager) ReattributeAccount(ctx context.Context, ownerID, accountID str
 		for q.Next() {
 			var r msgRow
 			var sentInt int
-			if err := q.Scan(&r.id, &r.rawBlobKey, &sentInt, &r.specialUse); err != nil {
+			if err := q.Scan(&r.id, &r.rawBlobKey, &sentInt, &r.specialUse, &r.folder); err != nil {
 				return err
 			}
 			r.isSent = sentInt != 0
@@ -798,11 +922,34 @@ func (m *Manager) ReattributeAccount(ctx context.Context, ownerID, accountID str
 			continue
 		}
 		var attr addresses.Attribution
-		if r.isSent {
+		switch {
+		case r.isSent:
 			r.specialUse = "sent"
 			attr = addresses.AttributeSent(rules, acct.ID, acct.PrimaryEmail, parsed)
-		} else {
+		case r.specialUse == "alias":
+			f := aliases.Folders[r.folder]
+			if aliases.Enabled && aliases.Compatible && (f == nil || f.Missing) {
+				continue
+			}
+			var eligible bool
+			attr, eligible = f.attribute(acct, rules, parsed)
+			if !aliases.Enabled || !eligible {
+				if err := pass.write(ctx, func(tx *sql.Tx) error {
+					_, err := tx.ExecContext(ctx, `DELETE FROM message_memberships WHERE owner_id=? AND account_id=? AND local_msg_id=? AND mailbox_id=?`, ownerID, accountID, r.id, "mb_"+accountID+"_"+shortHash(r.folder))
+					return err
+				}); err != nil {
+					return updated, err
+				}
+				continue
+			}
+		default:
 			attr = addresses.AttributeInbound(rules, acct.ID, acct.PrimaryEmail, parsed)
+			if r.specialUse == "archive" && aliases.Enabled && len(parsed.To)+len(parsed.Cc) == 0 {
+				attr, err = m.archivedAlias(ctx, acct, r.id, &aliases, rules, parsed, attr)
+				if err != nil {
+					return updated, err
+				}
+			}
 		}
 		view, deferUntil, deferLabel, reviewState := m.computeView(ctx, ownerID, r.id, r.specialUse, parsed.From.Email, attr)
 		if err := pass.write(ctx, func(tx *sql.Tx) error {
