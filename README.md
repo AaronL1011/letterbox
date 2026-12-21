@@ -1,8 +1,12 @@
-# letterbox
+<h1 align="center">
+  <img src="design/letterbox-mark.svg#entrance" width="80" height="104" alt="" />
+  <br />
+  letterbox
+</h1>
 
-An open-source (MIT), self-hostable, minimalist webmail application for managing mail across multiple accounts, domains, aliases, and wildcard subdomains—organised around parts of your life, not your mail server's folder tree.
+The open-source ecosystem for webmail clients was fast asleep, so I built this. Letterbox is an open-source, self-hostable, minimalist webmail application for managing mail across multiple accounts, domains, aliases, and wildcard subdomains.
 
-Built as a single static, CGO-free Go binary with SQLite (+ FTS5) and embedded NATS—no external database or queue required.
+Built as a single static, CGO-free Go binary with SQLite (+ FTS5) and embedded NATS—no external database or queue required. It's lightweight, fast and installable as a PWA on most devices w/ real-time sync between clients.
 
 ## Highlights
 
