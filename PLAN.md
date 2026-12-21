@@ -148,7 +148,7 @@ stay in sync.
   Reading/Receipts/Later, and per-address New senders screening.
 - **Deferred beyond v1:** shared/team inboxes, household multi-user RBAC, clustering,
   Gmail/Microsoft OAuth onboarding, JMAP (post-v1 against shared contract tests),
-  calendars/contacts, PGP/S/MIME, provider alias-provisioning APIs, and AI/agent
+  external calendar/address-book sync (local composer contacts are in scope), PGP/S/MIME, provider alias-provisioning APIs, and AI/agent
   workflows.
 
 ## 4. Domain model
@@ -166,6 +166,7 @@ These are logical boundaries guiding the SQL schema, not final DDL.
 | Conversation | Rebuildable grouping of messages via `In-Reply-To`/`References` (never subject alone) scoped to `owner_id`. |
 | Workflow state | Local `view` (`inbox`, `reading`, `receipts`, `later`, `archive`), `archived_at`, `defer_until`, `sender_review_state` (`none`, `pending`, `accepted`, `declined`). Distinct from upstream IMAP flags. |
 | Sender decision | `owner_id`, scoped to concrete `delivered_to` (or `address_rule_id`), normalized `sender_email`, `destination`, precedence, and scope (one message vs. future mail). |
+| Composer contacts | Owner-private recipient history, keyed by sending account and normalised email. Remember display names and recency from successful sends and synced Sent To/Cc recipients. Offer recent contacts on focus and search by name or address in To, Cc and Bcc. Never include Bcc-only history in the unprompted list. |
 | Draft | Mutable content, recipients, selected `from_address`, `account_id`, reply context (`in_reply_to`, `references`), attachments, and revision. |
 | Outbound operation | Frozen MIME payload blob ref, stable `operation_id`, RFC `Message-ID`, `from_address`, `send_account_id`, `send_secret_ref`, `send_after` (undo window), atomic cancellation state, SMTP outcome, and separate `sent_append_state`. |
 | Remote mutation | Durable desired IMAP change (`mark_read`, `mark_unread`, `archive`, `unarchive`, `append_sent`), target account/mailbox/UID, preconditions, attempts, reconciliation state. |

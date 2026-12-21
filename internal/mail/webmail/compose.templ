@@ -200,7 +200,7 @@ templ editor(f composeFormState, options []sender.SendableOption) {
 templ recipient(label, name, value string) {
 	<div id={ name + "Row" } class="lb-compose-field lb-recipient">
 		<label for={ "compose" + label }>{ label }</label>
-		<input type="text" name={ name } id={ "compose" + label } value={ value } role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls={ name + "Options" } spellcheck="false"/>
+		<input type="text" name={ name } id={ "compose" + label } value={ value } placeholder="Name or email" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls={ name + "Options" } spellcheck="false"/>
 		if name=="to" {
 			<button type="button" class="lb-text-button" data-reveal="cc" aria-controls="ccRow" hidden>Cc</button>
 			<button type="button" class="lb-text-button" data-reveal="bcc" aria-controls="bccRow" hidden>Bcc</button>
@@ -215,7 +215,7 @@ templ identityPreview(label, signature string) {
 
 templ recipientOptions(items []storage.Correspondent) {
 	for i,c:=range items {
-		<div id={ fmt.Sprintf("suggestion%d", i) } role="option" aria-selected="false" data-email={ c.Email }>{ c.Name } <span>{ c.Email }</span></div>
+		<div id={ fmt.Sprintf("suggestion%d", i) } role="option" aria-selected="false" data-email={ c.Email } data-name={ c.Name }>{ c.Name } <span>{ c.Email }</span></div>
 	}
 }
 

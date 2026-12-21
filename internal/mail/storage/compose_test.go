@@ -63,6 +63,46 @@ func TestDraftRevisionsRejectStaleAndClosedSaves(t *testing.T) {
 	}
 }
 
+func TestSyncedSentContactsSurviveCacheReset(t *testing.T) {
+	ctx := t.Context()
+	st, err := storage.Open(ctx, t.TempDir(), testKey(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	for _, msg := range []storage.CachedMessage{
+		{LocalMsgID: "1", OwnerID: "a", AccountID: "one", IsSent: true, View: "sent", ToHeader: `"Santos, Inés" <Team@Example.ORG>`, CcHeader: "Lee <club@example.net>", ReceivedAt: "2026-01-01T09:00:00Z"},
+		{LocalMsgID: "2", OwnerID: "a", AccountID: "one", IsSent: true, View: "sent", ToHeader: "team@example.org", ReceivedAt: "2026-02-01T09:00:00Z"},
+		{LocalMsgID: "3", OwnerID: "a", AccountID: "one", View: "inbox", SenderName: "Another name", SenderEmail: "team@example.org", ToHeader: "Unauthorised <other@example.net>"},
+		{LocalMsgID: "4", OwnerID: "b", AccountID: "two", IsSent: true, View: "sent", ToHeader: "Someone <foreign@example.org>"},
+	} {
+		if _, err := st.UpsertCachedMessage(ctx, msg); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(token string, want ...string) {
+		t.Helper()
+		matches, err := st.Suggest(ctx, "a", token)
+		if err != nil || len(matches) != len(want) {
+			t.Fatalf("%q: %+v, %v", token, matches, err)
+		}
+		for i, m := range matches {
+			if m.Email != want[i] || (m.Email == "team@example.org" && m.Name != "Santos, Inés") {
+				t.Fatalf("%q: %+v", token, matches)
+			}
+		}
+	}
+	check("", "team@example.org", "club@example.net")
+	check("example", "team@example.org", "club@example.net")
+	check("foreign")
+	check("other@")
+	if err := st.ResetCache(ctx); err != nil {
+		t.Fatal(err)
+	}
+	check("INÉS", "team@example.org")
+	check("Lee", "club@example.net")
+}
+
 func TestStagedFilesArePinnedByDrafts(t *testing.T) {
 	ctx := context.Background()
 	st, err := storage.Open(ctx, t.TempDir(), testKey(t))

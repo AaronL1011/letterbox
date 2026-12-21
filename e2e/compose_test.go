@@ -125,6 +125,28 @@ func TestComposeConflictAndKeyboard(t *testing.T) {
 	}
 }
 
+func TestComposeRemembersSentContacts(t *testing.T) {
+	p, mail, owner, acct := composeMailbox(t)
+	_, err := mail.Store().UpsertCachedMessage(t.Context(), storage.CachedMessage{OwnerID: owner, AccountID: acct.ID, LocalMsgID: "previous", View: "sent", IsSent: true, ToHeader: `"Chen, Maya" <work42@example.org>`, CcHeader: "Leo <club@example.net>"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Goto("/compose")
+	p.Wait("recent Sent contacts offered before typing", func() bool { return p.Count("#toOptions [data-email]") == 2 })
+	p.MustElement("#composeTo").MustInput("maya")
+	p.Wait("matched by display name", func() bool { return p.Count("#toOptions [data-email]") == 1 })
+	p.Click("#toOptions [role=option]")
+	p.MustElement("#composeTo").MustInput("leo")
+	p.Wait("second recipient", func() bool { return p.Count(`#toOptions [data-email="club@example.net"]`) == 1 })
+	p.Click("#toOptions [role=option]")
+	p.Wait("both contacts in saved draft", func() bool {
+		return p.Count("[data-saved]") == 1 && p.JS(`()=>document.querySelector('#composeTo').value==='"Chen, Maya" <work42@example.org>, "Leo" <club@example.net>, '`).Bool()
+	})
+	p.Click(`[data-reveal="cc"]`)
+	p.MustElement("#composeCc").MustInput("sho")
+	p.Wait("incoming correspondent in Cc", func() bool { return p.Count(`#ccOptions [data-email="shop@example.org"]`) == 1 })
+}
+
 func TestComposeNativeDraft(t *testing.T) {
 	p, mail, owner, _ := composeMailbox(t)
 	if err := (proto.EmulationSetScriptExecutionDisabled{Value: true}).Call(p); err != nil {

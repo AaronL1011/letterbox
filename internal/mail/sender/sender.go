@@ -445,6 +445,8 @@ func (m *Manager) QueueSend(ctx context.Context, ownerID string, in SendInput) (
 	if rule.SendPolicy == addresses.SendViaIdentity {
 		op.SendUsername, op.SendSecretRef = from, rule.SendSecretRef
 	}
+	// Keep display names in the private snapshot; the SMTP envelope remains bare.
+	in.Editor.To, in.Editor.Cc, in.Editor.Bcc = in.ToRaw, in.CcRaw, in.BccRaw
 	addressesJSON := func(list []string) string { raw, _ := json.Marshal(list); return string(raw) }
 	snapshot, err := json.Marshal(storage.Draft{
 		Editor: in.Editor,

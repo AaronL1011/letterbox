@@ -43,13 +43,15 @@ Hi Maya,
 Attach   Format   Signature        Saved just now   Discard  Send ▾
 ```
 
+- [x] **Remember recipients.** Show recent contacts when To, Cc or Bcc receives focus. Search by name or any part of an address. Learn from successful sends and existing IMAP Sent mail, across the owner’s devices. Retain names after a mail cache rebuild. Never learn from drafts, cancelled sends or failed attempts.
+- [ ] **Manage contacts in context.** Let the owner give a bare address a private name, edit it or forget a suggestion directly from the composer. Keep private names off the wire and prevent forgotten contacts from resurfacing during a history rebuild.
 - [ ] **One draft, three surfaces.** Expand an inline reply into the sheet or full page. Minimise to a subject chip, consult another message, then restore selection, scroll and files. Close saves; only Discard deletes. Keep `/compose` as a standalone route.
 - [ ] **Formatting on demand.** Offer emphasis, links, lists, quotes, inline images and clear formatting. Preserve plain-text mode. Sanitise pasted HTML and send HTML plus a plain-text alternative using `multipart/alternative`; embed inline images by Content-ID.
 - [ ] **Send menu.** Add Send later and Send & archive. Let users edit or cancel scheduled mail before submission. Archive the original only after confirmed submission. Warn about an empty subject or a mentioned but missing attachment.
 - [ ] **Offline and mobile.** Distinguish device-only edits from server saves, retry on reconnect and flag files still awaiting upload. Preserve list position on Back, add swipe-to-archive with Undo and preview PDFs and images in the reader.
 - [ ] **Attention controls.** Use the owner’s time zone for scheduling and custom Later reminders. Add opt-in push and badges by Area. **Follow conversation** lets replies to that thread reach Inbox even when the address routes to quiet Reading or Receipts.
 
-**Verify:** Minimise a formatted reply, open another message, resume offline, reconnect and schedule it. Check the received message in both HTML and plain-text clients.
+**Verify:** Find a previous recipient by typing their name without knowing the address. Repeat after a cache rebuild, add a second recipient without replacing the first, and confirm another owner cannot see either. Minimise a formatted reply, open another message, resume offline, reconnect and schedule it. Check the received message in both HTML and plain-text clients.
 
 ## M8 — Search, threads and bulk triage
 

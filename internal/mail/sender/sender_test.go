@@ -187,6 +187,35 @@ func TestSenderWildcardSendAndAppendSent(t *testing.T) {
 	}
 }
 
+func TestRememberRecipientsOnlyAfterDelivery(t *testing.T) {
+	ctx := t.Context()
+	st, _, _, mgr, _, owner, acct := setupSenderHarness(t)
+	mgr.UndoWindow = 0
+	in := sender.SendInput{FromAddress: acct.PrimaryEmail, ToRaw: `"Chen, Maya" <dev42@example.org>`, CcRaw: `Jules <club@example.org>`, BccRaw: `Taylor <private@example.org>`}
+	if _, err := mgr.QueueSend(ctx, owner, in); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := st.Suggest(ctx, owner, "maya"); err != nil || len(got) != 0 {
+		t.Fatalf("queued recipient visible: %+v %v", got, err)
+	}
+	if sent, err := mgr.ProcessDueOnce(ctx); !sent || err != nil {
+		t.Fatal("delivery failed", err)
+	}
+	if err := st.ResetCache(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for token, want := range map[string]string{"MAYA": "dev42@example.org", "jul": "club@example.org", "taylor": "private@example.org"} {
+		got, err := st.Suggest(ctx, owner, token)
+		if err != nil || len(got) != 1 || got[0].Email != want {
+			t.Errorf("%s: got %+v %v", token, got, err)
+		}
+	}
+	got, err := st.Suggest(ctx, owner, "")
+	if err != nil || len(got) != 2 || got[0].Email == "private@example.org" || got[1].Email == "private@example.org" {
+		t.Fatalf("recents leaked blind recipient: %+v %v", got, err)
+	}
+}
+
 func TestPublicSenderNames(t *testing.T) {
 	ctx := t.Context()
 	_, _, addrs, mgr, tr, owner, acct := setupSenderHarness(t)

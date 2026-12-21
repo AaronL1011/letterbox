@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 )
 
@@ -97,52 +96,4 @@ func (s *Store) SetAreaFrom(ctx context.Context, owner, area, address string) er
 		_, err := tx.ExecContext(ctx, `UPDATE areas SET default_send_address_id=? WHERE owner_id=? AND id=?`, address, owner, area)
 		return err
 	})
-}
-
-type Correspondent struct{ Name, Email string }
-
-func (s *Store) Suggest(ctx context.Context, owner, token string) ([]Correspondent, error) {
-	var out []Correspondent
-	seen := map[string]bool{}
-	add := func(name, email string) {
-		email = strings.ToLower(email)
-		if email != "" && !seen[email] && len(out) < 6 {
-			out = append(out, Correspondent{name, email})
-			seen[email] = true
-		}
-	}
-	err := s.Durable.Read(ctx, func(tx *sql.Tx) error {
-		rows, err := tx.QueryContext(ctx, `SELECT r.value FROM outbound_operations o,json_each(o.rcpt_json) r WHERE o.owner_id=? AND o.status='sent' AND instr(lower(r.value),?)>0 GROUP BY r.value ORDER BY max(o.created_at) DESC LIMIT 6`, owner, token)
-		if err != nil {
-			return err
-		}
-		defer func() { _ = rows.Close() }()
-		for rows.Next() {
-			var addr string
-			if err := rows.Scan(&addr); err != nil {
-				return err
-			}
-			add("", addr)
-		}
-		return rows.Err()
-	})
-	if err != nil {
-		return nil, err
-	}
-	err = s.Cache().Read(ctx, func(tx *sql.Tx) error {
-		rows, err := tx.QueryContext(ctx, `SELECT sender_name,sender_email FROM messages WHERE owner_id=? AND is_sent=0 AND instr(lower(sender_name||' '||sender_email),?)>0 GROUP BY sender_email ORDER BY max(received_at) DESC LIMIT 12`, owner, token)
-		if err != nil {
-			return err
-		}
-		defer func() { _ = rows.Close() }()
-		for rows.Next() {
-			var c Correspondent
-			if err := rows.Scan(&c.Name, &c.Email); err != nil {
-				return err
-			}
-			add(c.Name, c.Email)
-		}
-		return rows.Err()
-	})
-	return out, err
 }

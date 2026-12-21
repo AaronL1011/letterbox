@@ -211,7 +211,12 @@ func FormatAddresses(addrs []Address) string {
 	parts := make([]string, 0, len(addrs))
 	for _, a := range addrs {
 		if a.Name != "" && a.Email != "" {
-			parts = append(parts, a.Name+" <"+a.Email+">")
+			name := a.Name
+			// Keep stored Sent headers parseable for recipient history and Reply all.
+			if strings.ContainsAny(name, `",;:<>@()[]\`) {
+				name = `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(name) + `"`
+			}
+			parts = append(parts, name+" <"+a.Email+">")
 		} else if a.Email != "" {
 			parts = append(parts, a.Email)
 		}

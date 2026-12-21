@@ -417,6 +417,11 @@ func (m *Manager) syncCycle(ctx context.Context, acct accounts.Account, sess Ses
 			return totalChanges, fmt.Errorf("sync %s: %w", t.name, err)
 		}
 	}
+	if !cycle.aliasesOnly {
+		if err := m.store.IndexSentRecipients(ctx, acct.OwnerID); err != nil {
+			m.log.Warn("syncer: recipient history deferred", "account", acct.ID, "err", err)
+		}
+	}
 	if err := pass.finishAliases(ctx); err != nil {
 		return totalChanges, err
 	}

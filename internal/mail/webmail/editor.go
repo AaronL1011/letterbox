@@ -366,7 +366,8 @@ func (s *Service) uploadFile(w http.ResponseWriter, r *http.Request) {
 func (s *Service) suggestions(w http.ResponseWriter, r *http.Request) {
 	p, _ := identity.From(r.Context())
 	token := strings.ToLower(strings.TrimSpace(r.PostFormValue("token")))
-	if len([]rune(token)) < 2 || len(token) > 320 {
+	w.Header().Set("Cache-Control", "private, no-store")
+	if !r.PostForm.Has("token") || len(token) > 320 {
 		return
 	}
 	matches, err := s.store.Suggest(r.Context(), p.Actor, token)

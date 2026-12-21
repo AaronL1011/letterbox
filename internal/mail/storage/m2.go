@@ -207,8 +207,12 @@ func (s *Store) ClaimDueOutbound(ctx context.Context, now time.Time) (OutboundOp
 
 // MarkOutboundSent marks an outbound op as sent along with its IMAP Sent APPEND state.
 func (s *Store) MarkOutboundSent(ctx context.Context, opID, appendState, lastErr string) error {
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	at := time.Now().UTC()
+	now := at.Format(time.RFC3339Nano)
 	return s.Durable.Write(ctx, func(tx *sql.Tx) error {
+		if err := rememberOutbound(ctx, tx, opID, at.Unix()); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(ctx, `
 			UPDATE outbound_operations
 			SET status = 'sent', sent_append_state = ?, last_error = ?, updated_at = ?, draft_snapshot = ''

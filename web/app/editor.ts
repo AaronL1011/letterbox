@@ -341,42 +341,75 @@ function suggest(input: HTMLInputElement) {
     input.setAttribute("aria-expanded", "false");
     input.removeAttribute("aria-activedescendant");
   }
-  function token() {
-    const text = input.value.slice(0, input.selectionStart ?? input.value.length);
-    return text.slice(Math.max(text.lastIndexOf(","), text.lastIndexOf(";")) + 1);
+  // A comma in a quoted display name isn't a recipient separator.
+  function active() {
+    const text = input.value;
+    const caret = input.selectionStart ?? text.length;
+    let start = 0,
+      end = text.length,
+      quoted = false;
+    for (let i = 0; i < text.length; i++) {
+      if (quoted && text[i] === "\\") i++;
+      else if (text[i] === '"') quoted = !quoted;
+      else if (!quoted && (text[i] === "," || text[i] === ";")) {
+        if (i >= caret) {
+          end = i;
+          break;
+        }
+        start = i + 1;
+      }
+    }
+    return { start, end, query: text.slice(start, caret).trim() };
   }
   function choose(option: HTMLElement) {
-    const end = input.selectionStart ?? input.value.length;
-    const rest = input.value.slice(end);
-    const next = rest.search(/[,;]/);
-    const start = end - token().length;
+    const { start, end } = active();
+    const email = option.dataset.email;
+    if (!email) return;
+    const name = option.dataset.name?.replace(/[\r\n;]/g, " ").trim();
+    const recipient = name ? `${JSON.stringify(name)} <${email}>` : email;
     input.setRangeText(
-      `${start ? " " : ""}${option.dataset.email}${next < 0 ? ", " : ""}`,
+      `${start ? " " : ""}${recipient}${end === input.value.length ? ", " : ""}`,
       start,
-      next < 0 ? input.value.length : end + next,
+      end,
       "end",
     );
     input.dispatchEvent(new Event("input", { bubbles: true }));
     hide();
     input.focus();
   }
-  input.addEventListener("input", () => {
+  function search() {
     hide();
-    const query = token().trim();
-    if (query.length < 2) return;
-    timer = window.setTimeout(async () => {
-      request = new AbortController();
-      const { signal } = request;
-      try {
-        const content = await lookup("/mail/recipients", { token: query }, signal);
-        if (signal.aborted || document.activeElement !== input || !content.childElementCount) return;
-        list.replaceChildren(content);
-        list.hidden = false;
-        input.setAttribute("aria-expanded", "true");
-      } catch {
-        /* Free typing still works. */
-      }
-    }, 200);
+    const { start, end, query } = active();
+    timer = window.setTimeout(
+      async () => {
+        request = new AbortController();
+        const { signal } = request;
+        try {
+          const content = await lookup("/mail/recipients", { token: query }, signal);
+          if (signal.aborted || document.activeElement !== input || active().query !== query) return;
+          const used = new Set<string>();
+          for (const field of input.form?.querySelectorAll<HTMLInputElement>("[role=combobox]") ?? []) {
+            const other =
+              field === input ? field.value.slice(0, start) + field.value.slice(end) : field.value;
+            for (const match of other.matchAll(/[^\s,;<>]+@[^\s,;<>]+/g)) used.add(match[0].toLowerCase());
+          }
+          for (const option of content.querySelectorAll<HTMLElement>("[data-email]")) {
+            if (used.has(option.dataset.email?.toLowerCase() ?? "")) option.remove();
+          }
+          if (!content.childElementCount) return;
+          list.replaceChildren(content);
+          list.hidden = false;
+          input.setAttribute("aria-expanded", "true");
+        } catch {
+          /* Free typing still works. */
+        }
+      },
+      query ? 200 : 0,
+    );
+  }
+  input.addEventListener("input", search);
+  input.addEventListener("focus", () => {
+    if (!active().query) search();
   });
   input.addEventListener("blur", hide);
   list.addEventListener("pointerdown", (event) => {
@@ -389,18 +422,25 @@ function suggest(input: HTMLInputElement) {
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.isComposing) {
       event.preventDefault();
-      const selected = list.children[index];
+      // Never silently replace a typed email with a partial match.
+      const query = active().query;
+      const onlyName = query && !query.includes("@") && list.children.length === 1;
+      const selected = list.children[index < 0 && onlyName ? 0 : index];
       if (selected instanceof HTMLElement) choose(selected);
       else hide();
       return;
     }
-    if (list.hidden) return;
+    if (list.hidden && event.key === "ArrowDown") {
+      event.preventDefault();
+      search();
+      return;
+    }
     if (event.key === "Escape") {
       event.preventDefault();
       hide();
       return;
     }
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    if (list.hidden || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
     event.preventDefault();
     const n = list.children.length;
     index = event.key === "ArrowDown" ? (index + 1) % n : index <= 0 ? n - 1 : index - 1;

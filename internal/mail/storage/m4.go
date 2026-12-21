@@ -245,6 +245,7 @@ func (s *Store) DeleteAccount(ctx context.Context, ownerID, accountID string) (G
 
 	if err := s.Durable.Write(ctx, func(tx *sql.Tx) error {
 		for _, stmt := range []string{
+			`DELETE FROM recipient_history WHERE owner_id = ? AND account_id = ?`,
 			`DELETE FROM alias_preferences WHERE owner_id = ? AND account_id = ?`,
 			`DELETE FROM alias_returns WHERE owner_id = ? AND account_id = ?`,
 			`DELETE FROM remote_mutations WHERE owner_id = ? AND account_id = ?`,
